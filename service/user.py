@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 
 from models import User
 from repository import UserRepository
+from service.oauth_provider import OAuthProfile
 
 
 class UserAlreadyExists(Exception):
@@ -20,7 +21,7 @@ class IncorrectPassword(Exception):
     pass
 
 
-class GoogleAccountConflict(Exception):
+class OAuthAccountConflict(Exception):
     pass
 
 
@@ -79,30 +80,42 @@ class UserService:
 
         return user
 
-    def login_with_google(self, google_id: str, email: str) -> User:
-        user = self.user_repository.get_user_by_google_id(google_id)
+    def login_with_oauth(self, profile: OAuthProfile) -> User:
+        user = self.user_repository.get_user_by_oauth_id(
+            profile.provider,
+            profile.provider_id,
+        )
         if user is not None:
             return user
 
-        user = self.user_repository.get_user_by_email(email)
+        user = self.user_repository.get_user_by_email(profile.email)
         if user is not None:
-            if user.google_id is not None:
-                raise GoogleAccountConflict
+            if getattr(user, f"{profile.provider}_id") is not None:
+                raise OAuthAccountConflict
             try:
-                return self.user_repository.link_google_account(user, google_id)
+                return self.user_repository.link_oauth_account(
+                    user,
+                    profile.provider,
+                    profile.provider_id,
+                    profile.name,
+                )
             except IntegrityError as exc:
-                raise GoogleAccountConflict from exc
+                raise OAuthAccountConflict from exc
 
-        username = email.partition("@")[0][:255]
+        username = profile.email.partition("@")[0][:255]
         if self.user_repository.get_user_by_username(username) is not None:
-            suffix = hashlib.sha256(google_id.encode("utf-8")).hexdigest()[:16]
+            suffix = hashlib.sha256(
+                f"{profile.provider}:{profile.provider_id}".encode("utf-8")
+            ).hexdigest()[:16]
             username = f"{username[:238]}-{suffix}"
 
         try:
-            return self.user_repository.create_google_user(
+            return self.user_repository.create_oauth_user(
                 username=username,
-                email=email,
-                google_id=google_id,
+                email=profile.email,
+                provider=profile.provider,
+                provider_id=profile.provider_id,
+                display_name=profile.name,
             )
         except IntegrityError as exc:
-            raise GoogleAccountConflict from exc
+            raise OAuthAccountConflict from exc

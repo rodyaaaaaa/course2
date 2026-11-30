@@ -7,10 +7,11 @@ from sqlalchemy.pool import StaticPool
 from models import Base
 from repository import UserRepository
 from security import create_access_token, decode_access_token
+from service.oauth_provider import OAuthProfile
 from settings import settings
 from service.user import (
-    GoogleAccountConflict,
     IncorrectPassword,
+    OAuthAccountConflict,
     UserAlreadyExists,
     UserNotFound,
     UserService,
@@ -76,15 +77,19 @@ def test_access_token_rejects_invalid_signature():
 
 
 def test_google_login_creates_and_reuses_google_user(user_service):
-    user = user_service.login_with_google("google-123", "alice@example.com")
+    profile = OAuthProfile(
+        provider="google",
+        provider_id="google-123",
+        email="alice@example.com",
+        name="Alice",
+    )
+    user = user_service.login_with_oauth(profile)
 
     assert user.email == "alice@example.com"
     assert user.google_id == "google-123"
+    assert user.display_name == "Alice"
     assert user.password is None
-    assert user_service.login_with_google(
-        "google-123",
-        "alice@example.com",
-    ).id == user.id
+    assert user_service.login_with_oauth(profile).id == user.id
 
 
 def test_google_login_links_existing_email_and_rejects_conflict(user_service):
@@ -92,9 +97,43 @@ def test_google_login_links_existing_email_and_rejects_conflict(user_service):
     user.email = "alice@example.com"
     user_service.user_repository.db.commit()
 
-    linked_user = user_service.login_with_google("google-123", "alice@example.com")
+    profile = OAuthProfile(
+        provider="google",
+        provider_id="google-123",
+        email="alice@example.com",
+        name="Alice",
+    )
+    linked_user = user_service.login_with_oauth(profile)
     assert linked_user.id == user.id
     assert linked_user.google_id == "google-123"
 
-    with pytest.raises(GoogleAccountConflict):
-        user_service.login_with_google("google-456", "alice@example.com")
+    conflicting_profile = OAuthProfile(
+        provider="google",
+        provider_id="google-456",
+        email="alice@example.com",
+        name="Alice",
+    )
+    with pytest.raises(OAuthAccountConflict):
+        user_service.login_with_oauth(conflicting_profile)
+
+
+def test_oauth_providers_link_the_same_email_to_one_user(user_service):
+    google_profile = OAuthProfile(
+        provider="google",
+        provider_id="google-123",
+        email="alice@example.com",
+        name="Alice",
+    )
+    yandex_profile = OAuthProfile(
+        provider="yandex",
+        provider_id="yandex-123",
+        email="alice@example.com",
+        name="Alice Yandex",
+    )
+
+    google_user = user_service.login_with_oauth(google_profile)
+    yandex_user = user_service.login_with_oauth(yandex_profile)
+
+    assert google_user.id == yandex_user.id
+    assert yandex_user.google_id == "google-123"
+    assert yandex_user.yandex_id == "yandex-123"

@@ -1,4 +1,3 @@
-from types import SimpleNamespace
 from urllib.parse import parse_qs, urlparse
 
 import pytest
@@ -7,13 +6,21 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-import auth
-from dependency import get_tasks_service, get_user_repository, get_user_service
+from dependency import (
+    get_google_oauth_service,
+    get_tasks_service,
+    get_user_repository,
+    get_user_service,
+    get_yandex_oauth_service,
+)
 from main import app
 from models import Base
 from repository import UserRepository
 from security import decode_access_token
+from service.oauth import OAuthService
+from service.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
 from service.user import UserService
+import service.oauth_providers as oauth_providers
 
 
 class EmptyTaskService:
@@ -33,10 +40,26 @@ def api_client():
 
     with Session(engine) as db:
         repository = UserRepository(db)
-        service = UserService(repository)
-        app.dependency_overrides[get_user_service] = lambda: service
+        user_service = UserService(repository)
+        app.dependency_overrides[get_user_service] = lambda: user_service
         app.dependency_overrides[get_user_repository] = lambda: repository
         app.dependency_overrides[get_tasks_service] = EmptyTaskService
+        app.dependency_overrides[get_google_oauth_service] = lambda: OAuthService(
+            GoogleOAuthProvider(
+                "google-client",
+                "google-secret",
+                "http://localhost:8000/auth/google/callback",
+            ),
+            user_service,
+        )
+        app.dependency_overrides[get_yandex_oauth_service] = lambda: OAuthService(
+            YandexOAuthProvider(
+                "yandex-client",
+                "yandex-secret",
+                "http://localhost:8000/auth/yandex/callback",
+            ),
+            user_service,
+        )
         try:
             with TestClient(app) as client:
                 yield client
@@ -44,6 +67,47 @@ def api_client():
             app.dependency_overrides.clear()
             app.dependency_overrides.update(original_overrides)
     engine.dispose()
+
+
+def _mock_provider_requests(monkeypatch, provider, userinfo):
+    class FakeResponse:
+        def __init__(self, data):
+            self.data = data
+
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return self.data
+
+    class FakeAsyncClient:
+        def __init__(self, timeout):
+            assert timeout == 10.0
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc_value, traceback):
+            pass
+
+        async def request(self, method, url, **kwargs):
+            if method == "POST":
+                assert url == provider.token_endpoint
+                assert kwargs["data"]["grant_type"] == "authorization_code"
+                return FakeResponse({"access_token": "provider-access-token"})
+
+            assert method == "GET"
+            assert url == provider.userinfo_endpoint
+            assert kwargs["headers"]["Authorization"] == (
+                f"{provider.authorization_scheme} provider-access-token"
+            )
+            return FakeResponse(userinfo)
+
+    monkeypatch.setattr(
+        oauth_providers.httpx,
+        "AsyncClient",
+        FakeAsyncClient,
+    )
 
 
 def test_registration_login_and_task_auth(api_client):
@@ -79,24 +143,14 @@ def test_registration_login_and_task_auth(api_client):
     assert response.json() == []
 
 
-def test_google_login_redirects_with_state_cookie(api_client, monkeypatch):
-    monkeypatch.setattr(
-        auth,
-        "settings",
-        SimpleNamespace(
-            google_client_id="client-id",
-            google_client_secret="client-secret",
-            google_redirect_uri="http://localhost:8000/auth/google/callback",
-        ),
-    )
-
+def test_google_login_redirects_with_state_cookie(api_client):
     response = api_client.get("/auth/google/login", follow_redirects=False)
 
     assert response.status_code == 307
     redirect = urlparse(response.headers["location"])
     query = parse_qs(redirect.query)
     assert redirect.netloc == "accounts.google.com"
-    assert query["client_id"] == ["client-id"]
+    assert query["client_id"] == ["google-client"]
     assert query["redirect_uri"] == [
         "http://localhost:8000/auth/google/callback"
     ]
@@ -104,65 +158,81 @@ def test_google_login_redirects_with_state_cookie(api_client, monkeypatch):
     assert response.cookies.get("google_oauth_state") == query["state"][0]
 
 
-def test_google_callback_fetches_verified_identity_and_returns_our_jwt(
-    api_client,
-    monkeypatch,
-):
-    monkeypatch.setattr(
-        auth,
-        "settings",
-        SimpleNamespace(
-            google_client_id="client-id",
-            google_client_secret="client-secret",
-            google_redirect_uri="http://localhost:8000/auth/google/callback",
+def test_yandex_login_uses_requested_id_and_email_scopes(api_client):
+    response = api_client.get("/auth/yandex/login", follow_redirects=False)
+
+    assert response.status_code == 307
+    redirect = urlparse(response.headers["location"])
+    query = parse_qs(redirect.query)
+    assert redirect.netloc == "oauth.yandex.com"
+    assert query["client_id"] == ["yandex-client"]
+    assert query["redirect_uri"] == [
+        "http://localhost:8000/auth/yandex/callback"
+    ]
+    assert query["scope"] == ["login:info,login:email"]
+    assert response.cookies.get("yandex_oauth_state") == query["state"][0]
+
+
+def test_google_callback_keeps_google_login_working(api_client, monkeypatch):
+    from service.oauth_providers import GoogleOAuthProvider
+
+    _mock_provider_requests(
+        monkeypatch,
+        GoogleOAuthProvider(
+            "google-client",
+            "google-secret",
+            "http://localhost:8000/auth/google/callback",
         ),
+        {
+            "id": "google-user-id",
+            "email": "alice@example.com",
+            "verified_email": True,
+            "name": "Alice",
+        },
     )
-
-    class FakeResponse:
-        def __init__(self, data):
-            self.data = data
-
-        def raise_for_status(self):
-            pass
-
-        def json(self):
-            return self.data
-
-    class FakeAsyncClient:
-        def __init__(self, timeout):
-            assert timeout == 10.0
-
-        async def __aenter__(self):
-            return self
-
-        async def __aexit__(self, exc_type, exc_value, traceback):
-            pass
-
-        async def post(self, url, data):
-            assert url == auth.GOOGLE_TOKEN_URL
-            assert data["grant_type"] == "authorization_code"
-            return FakeResponse({"access_token": "google-access-token"})
-
-        async def get(self, url, headers):
-            assert url == auth.GOOGLE_USERINFO_URL
-            assert headers["Authorization"] == "Bearer google-access-token"
-            return FakeResponse(
-                {
-                    "id": "google-user-id",
-                    "email": "alice@example.com",
-                    "verified_email": True,
-                }
-            )
-
-    monkeypatch.setattr(auth.httpx, "AsyncClient", FakeAsyncClient)
     api_client.cookies.set(
-        auth.GOOGLE_STATE_COOKIE,
+        "google_oauth_state",
         "expected-state",
         path="/auth/google/callback",
     )
 
     response = api_client.get(
         "/auth/google/callback",
+        params={"code": "authorization-code", "state": "expected-state"},
+    )
+
+    assert response.status_code == 200
+    data = response.json()
+    assert decode_access_token(data["access_token"])["user_id"] == data["user_id"]
+
+
+def test_yandex_callback_sends_oauth_auth_header_and_returns_our_jwt(
+    api_client,
+    monkeypatch,
+):
+    from service.oauth_providers import YandexOAuthProvider
+
+    _mock_provider_requests(
+        monkeypatch,
+        YandexOAuthProvider(
+            "yandex-client",
+            "yandex-secret",
+            "http://localhost:8000/auth/yandex/callback",
+        ),
+        {
+            "id": "yandex-user-id",
+            "default_email": "alice@example.com",
+            "real_name": "Alice",
+        },
+    )
+    api_client.cookies.set(
+        "yandex_oauth_state",
+        "expected-state",
+        path="/auth/yandex/callback",
+    )
+
+    response = api_client.get(
+        "/auth/yandex/callback",
         params={"code": "authorization-code", "state": "expected-state"},
     )
 

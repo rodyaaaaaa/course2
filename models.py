@@ -32,7 +32,13 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
     password: Mapped[str | None] = mapped_column(String(255), nullable=True)
     email: Mapped[str | None] = mapped_column(String(320), nullable=True, unique=True)
+    display_name: Mapped[str | None] = mapped_column(String(255), nullable=True)
     google_id: Mapped[str | None] = mapped_column(
+        String(255),
+        nullable=True,
+        unique=True,
+    )
+    yandex_id: Mapped[str | None] = mapped_column(
         String(255),
         nullable=True,
         unique=True,

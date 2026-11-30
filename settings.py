@@ -31,6 +31,18 @@ class Settings:
             "http://localhost:8000/auth/google/callback",
         )
     )
+    yandex_client_id: str = field(
+        default_factory=lambda: os.getenv("YANDEX_CLIENT_ID", "")
+    )
+    yandex_client_secret: str = field(
+        default_factory=lambda: os.getenv("YANDEX_CLIENT_SECRET", "")
+    )
+    yandex_redirect_uri: str = field(
+        default_factory=lambda: os.getenv(
+            "YANDEX_REDIRECT_URI",
+            "http://localhost:8000/auth/yandex/callback",
+        )
+    )
     db_user: str = field(default_factory=lambda: os.getenv("DB_USER", "postgres"))
     db_password: str = field(
         default_factory=lambda: os.getenv("DB_PASSWORD", "password")
