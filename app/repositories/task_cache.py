@@ -2,7 +2,7 @@ import json
 
 from redis.asyncio import Redis
 
-from schemas import TaskSchema
+from app.schemas import TaskSchema
 
 
 class TaskCache:
@@ -25,3 +25,6 @@ class TaskCache:
             [task.model_dump(mode="json") for task in tasks]
         )
         await self.redis.set(self._tasks_key, serialized_tasks)
+
+    async def clear_tasks(self) -> None:
+        await self.redis.delete(self._tasks_key)

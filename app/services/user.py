@@ -5,9 +5,9 @@ from asyncio import to_thread
 
 from sqlalchemy.exc import IntegrityError
 
-from models import User
-from repository import UserRepository
-from service.oauth_provider import OAuthProfile
+from app.models import User
+from app.repositories import UserRepository
+from app.services.oauth_provider import OAuthProfile
 
 
 class UserAlreadyExists(Exception):
@@ -60,6 +60,9 @@ class UserService:
     def __init__(self, user_repository: UserRepository):
         self.user_repository = user_repository
 
+    async def get_user_by_id(self, user_id: int) -> User | None:
+        return await self.user_repository.get_user_by_id(user_id)
+
     async def create_user(self, username: str, password: str) -> User:
         if await self.user_repository.get_user_by_username(username) is not None:
             raise UserAlreadyExists
@@ -108,7 +111,7 @@ class UserService:
             username = f"{username[:238]}-{suffix}"
 
         try:
-                return await self.user_repository.create_oauth_user(
+            return await self.user_repository.create_oauth_user(
                 username=username,
                 email=profile.email,
                 provider=profile.provider,

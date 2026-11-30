@@ -2,7 +2,7 @@ from functools import lru_cache
 
 from redis.asyncio import Redis
 
-from settings import settings
+from app.settings import settings
 
 @lru_cache(maxsize=1)
 def get_redis_connection() -> Redis:

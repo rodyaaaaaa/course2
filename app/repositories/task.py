@@ -1,11 +1,7 @@
-from __future__ import annotations
-
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from models import Tasks
-from schemas import TaskSchema
-from .user import UserRepository
+from app.models import Tasks
 
 
 class TaskRepository:
@@ -19,11 +15,8 @@ class TaskRepository:
     async def get_task(self, task_id: int) -> Tasks | None:
         return await self.db.scalar(select(Tasks).where(Tasks.id == task_id))
 
-    async def create_task(self, task_schema: TaskSchema) -> Tasks:
-        task = Tasks(
-            name=task_schema.name,
-            category_id=task_schema.category_id,
-        )
+    async def create_task(self, name: str, category_id: int | None) -> Tasks:
+        task = Tasks(name=name, category_id=category_id)
         self.db.add(task)
         await self.db.commit()
         await self.db.refresh(task)
@@ -49,6 +42,3 @@ class TaskRepository:
             return False
         await self.db.commit()
         return True
-
-
-__all__ = ["TaskRepository", "UserRepository"]

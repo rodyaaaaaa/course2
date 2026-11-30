@@ -14,24 +14,24 @@ from fastapi import (
 )
 from fastapi.responses import RedirectResponse
 
-from dependency import (
+from app.dependencies.services import (
     get_google_oauth_service,
     get_user_service,
     get_yandex_oauth_service,
 )
-from schemas import (
+from app.schemas import (
     TokenResponse,
     UserCreateSchema,
     UserLoginSchema,
 )
-from security import create_access_token
-from service.oauth import OAuthService
-from service.oauth_provider import (
+from app.dependencies.auth import create_access_token
+from app.services.oauth import OAuthService
+from app.services.oauth_provider import (
     OAuthConfigurationError,
     OAuthIdentityError,
     OAuthProviderError,
 )
-from service.user import (
+from app.services.user import (
     IncorrectPassword,
     OAuthAccountConflict,
     UserAlreadyExists,

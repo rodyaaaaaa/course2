@@ -7,7 +7,7 @@ from urllib.parse import quote
 from dotenv import load_dotenv
 from sqlalchemy.engine import URL
 
-load_dotenv(Path(__file__).with_name(".env"))
+load_dotenv(Path(__file__).resolve().parents[1] / ".env")
 
 
 @dataclass(frozen=True)

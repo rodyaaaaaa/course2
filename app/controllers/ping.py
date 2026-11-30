@@ -1,19 +1,21 @@
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
-from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
-from database import engine
+from app.dependencies.services import get_health_service
+from app.services.health import HealthService
 
 router = APIRouter(prefix="/ping", tags=["ping"])
 
 
 @router.get("/db")
-async def ping_db():
+async def ping_db(
+    health_service: Annotated[HealthService, Depends(get_health_service)],
+):
     try:
-        async with engine.connect() as connection:
-            result = await connection.execute(text("SELECT 1"))
-            result.scalar_one()
+        await health_service.check_database()
         return {"message": "postgres is available"}
     except SQLAlchemyError as exc:
         return JSONResponse(

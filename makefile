@@ -4,7 +4,7 @@ HOST ?= 0.0.0.0
 PORT ?= 8000
 
 run: ## Run the application using uvicorn
-	poetry run uvicorn main:app --host $(HOST) --port $(PORT)
+	poetry run uvicorn app.main:app --host $(HOST) --port $(PORT)
 
 install: ## Install a dependency using poetry
 	@echo "Installing dependency $(LIBRARY)"

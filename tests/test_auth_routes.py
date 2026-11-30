@@ -7,21 +7,21 @@ from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from database import get_db_session
-from dependency import (
+from app.dependencies.services import (
     get_google_oauth_service,
     get_tasks_service,
     get_user_service,
     get_yandex_oauth_service,
 )
-from main import app
-from models import Base
-from security import decode_access_token
-from service.oauth import OAuthService
-from service.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
-from service.user import UserService
+from app.dependencies.auth import decode_access_token
+from app.main import app
+from app.models import Base
+from app.services.oauth import OAuthService
+from app.services.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
+from app.services.user import UserService
+from infrastructure.database import get_db_session
 from typing import Annotated
-import service.oauth_providers as oauth_providers
+import app.services.oauth_providers as oauth_providers
 
 
 class EmptyTaskService:
@@ -194,8 +194,6 @@ def test_yandex_login_uses_requested_id_and_email_scopes(api_client):
 
 
 def test_google_callback_keeps_google_login_working(api_client, monkeypatch):
-    from service.oauth_providers import GoogleOAuthProvider
-
     _mock_provider_requests(
         monkeypatch,
         GoogleOAuthProvider(
@@ -230,8 +228,6 @@ def test_yandex_callback_sends_oauth_auth_header_and_returns_our_jwt(
     api_client,
     monkeypatch,
 ):
-    from service.oauth_providers import YandexOAuthProvider
-
     _mock_provider_requests(
         monkeypatch,
         YandexOAuthProvider(

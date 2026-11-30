@@ -3,15 +3,23 @@ from typing import Annotated
 from fastapi import Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from cache.accessor import get_redis_connection
-from database import get_db_session
-from repository import TaskRepository, UserRepository
-from repository.cache_task import TaskCache
-from service.oauth import OAuthService
-from service.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
-from service.task import TaskService
-from service.user import UserService
-from settings import settings
+from app.repositories import TaskRepository, UserRepository
+from app.repositories.health import HealthRepository
+from app.repositories.task_cache import TaskCache
+from app.services.health import HealthService
+from app.services.oauth import OAuthService
+from app.services.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
+from app.services.task import TaskService
+from app.services.user import UserService
+from app.settings import settings
+from infrastructure.cache import get_redis_connection
+from infrastructure.database import get_db_session
+
+
+def get_health_service(
+    db: AsyncSession = Depends(get_db_session),
+) -> HealthService:
+    return HealthService(HealthRepository(db))
 
 
 def get_tasks_repository(

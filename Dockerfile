@@ -16,4 +16,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["gunicorn", "--config", "gunicorn.conf.py", "main:app"]
+CMD ["gunicorn", "--config", "gunicorn.conf.py", "app.main:app"]

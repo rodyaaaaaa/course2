@@ -3,13 +3,11 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from cache.accessor import get_redis_connection
-from database import engine
-
-try:
-    from . import routers
-except ImportError:
-    from __init__ import routers
+from app.controllers.auth import router as auth_router
+from app.controllers.ping import router as ping_router
+from app.controllers.tasks import router as task_router
+from infrastructure.cache import get_redis_connection
+from infrastructure.database import engine
 
 
 @asynccontextmanager
@@ -25,5 +23,5 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(lifespan=lifespan)
 
-for router in routers:
+for router in (task_router, ping_router, auth_router):
     app.include_router(router)

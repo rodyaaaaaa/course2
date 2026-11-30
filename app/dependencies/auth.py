@@ -5,10 +5,10 @@ import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from dependency import get_user_repository
-from models import User
-from repository import UserRepository
-from settings import settings
+from app.dependencies.services import get_user_service
+from app.models import User
+from app.services.user import UserService
+from app.settings import settings
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -34,9 +34,9 @@ async def get_current_user(
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
     ],
-    user_repository: Annotated[
-        UserRepository,
-        Depends(get_user_repository),
+    user_service: Annotated[
+        UserService,
+        Depends(get_user_service),
     ],
 ) -> User:
     if credentials is None:
@@ -51,7 +51,7 @@ async def get_current_user(
     if type(user_id) is not int:
         raise _unauthorized()
 
-    user = await user_repository.get_user_by_id(user_id)
+    user = await user_service.get_user_by_id(user_id)
     if user is None:
         raise _unauthorized()
     return user
