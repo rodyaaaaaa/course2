@@ -4,7 +4,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from app.services.oauth_provider import (
+from app.users.oauth_provider import (
     OAuthConfigurationError,
     OAuthIdentityError,
     OAuthProfile,

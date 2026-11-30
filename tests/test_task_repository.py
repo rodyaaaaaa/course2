@@ -4,10 +4,10 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.models import Base
-from app.repositories import TaskRepository
-from app.repositories.task_cache import TaskCache
-from app.schemas import TaskSchema
-from app.services.task import TaskService
+from app.tasks.cache import TaskCache
+from app.tasks.repository import TaskRepository
+from app.tasks.schemas import TaskSchema
+from app.tasks.service import TaskService
 
 
 @pytest_asyncio.fixture

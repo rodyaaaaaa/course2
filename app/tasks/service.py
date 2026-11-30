@@ -1,6 +1,6 @@
-from app.repositories import TaskRepository
-from app.repositories.task_cache import TaskCache
-from app.schemas import TaskSchema
+from app.tasks.cache import TaskCache
+from app.tasks.repository import TaskRepository
+from app.tasks.schemas import TaskSchema
 
 
 class TaskService:

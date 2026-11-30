@@ -1,28 +1,28 @@
 import asyncio
+from typing import Annotated
 from urllib.parse import parse_qs, urlparse
 
+import app.users.oauth_providers as oauth_providers
 import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
-from app.dependencies.services import (
-    get_health_service,
+from app.dependencies.health import get_health_service
+from app.main import app
+from app.models import Base
+from app.tasks.dependencies import get_tasks_service
+from app.users.dependencies import (
+    decode_access_token,
     get_google_oauth_service,
-    get_tasks_service,
     get_user_service,
     get_yandex_oauth_service,
 )
-from app.dependencies.auth import decode_access_token
-from app.main import app
-from app.models import Base
-from app.services.oauth import OAuthService
-from app.services.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
-from app.services.user import UserService
+from app.users.oauth import OAuthService
+from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
+from app.users.service import UserService
 from infrastructure.database import get_db_session
-from typing import Annotated
-import app.services.oauth_providers as oauth_providers
 
 
 class EmptyTaskService:

@@ -4,11 +4,11 @@ import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.dependencies.auth import create_access_token, decode_access_token
+from app.users.dependencies import create_access_token, decode_access_token
 from app.models import Base
-from app.repositories import UserRepository
-from app.services.oauth_provider import OAuthProfile
-from app.services.user import (
+from app.users.oauth_provider import OAuthProfile
+from app.users.repository import UserRepository
+from app.users.service import (
     IncorrectPassword,
     OAuthAccountConflict,
     UserAlreadyExists,

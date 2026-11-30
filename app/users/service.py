@@ -5,9 +5,9 @@ from asyncio import to_thread
 
 from sqlalchemy.exc import IntegrityError
 
-from app.models import User
-from app.repositories import UserRepository
-from app.services.oauth_provider import OAuthProfile
+from app.users.models import User
+from app.users.oauth_provider import OAuthProfile
+from app.users.repository import UserRepository
 
 
 class UserAlreadyExists(Exception):

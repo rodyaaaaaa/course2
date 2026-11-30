@@ -14,24 +14,24 @@ from fastapi import (
 )
 from fastapi.responses import RedirectResponse
 
-from app.dependencies.services import (
+from app.users.dependencies import (
+    create_access_token,
     get_google_oauth_service,
     get_user_service,
     get_yandex_oauth_service,
 )
-from app.schemas import (
+from app.users.schemas import (
     TokenResponse,
     UserCreateSchema,
     UserLoginSchema,
 )
-from app.dependencies.auth import create_access_token
-from app.services.oauth import OAuthService
-from app.services.oauth_provider import (
+from app.users.oauth import OAuthService
+from app.users.oauth_provider import (
     OAuthConfigurationError,
     OAuthIdentityError,
     OAuthProviderError,
 )
-from app.services.user import (
+from app.users.service import (
     IncorrectPassword,
     OAuthAccountConflict,
     UserAlreadyExists,
@@ -40,6 +40,7 @@ from app.services.user import (
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
 
 def _oauth_state_cookie(provider: str) -> str:
     return f"{provider}_oauth_state"

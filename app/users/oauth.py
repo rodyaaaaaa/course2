@@ -1,6 +1,6 @@
-from app.models import User
-from app.services.oauth_provider import OAuthProvider
-from app.services.user import UserService
+from app.users.models import User
+from app.users.oauth_provider import OAuthProvider
+from app.users.service import UserService
 
 
 class OAuthService:

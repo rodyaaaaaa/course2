@@ -5,8 +5,10 @@ from alembic import context
 from sqlalchemy import pool
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
-from app.models import Base
+from app.models.base import Base
 from app.settings import settings
+from app.tasks.models import Categories, Tasks
+from app.users.models import User
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.db_url.replace("%", "%%"))

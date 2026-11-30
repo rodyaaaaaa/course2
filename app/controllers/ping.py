@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.dependencies.services import get_health_service
+from app.dependencies.health import get_health_service
 from app.services.health import HealthService
 
 router = APIRouter(prefix="/ping", tags=["ping"])

@@ -2,7 +2,7 @@ import json
 
 from redis.asyncio import Redis
 
-from app.schemas import TaskSchema
+from app.tasks.schemas import TaskSchema
 
 
 class TaskCache:

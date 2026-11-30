@@ -3,9 +3,9 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.controllers.auth import router as auth_router
 from app.controllers.ping import router as ping_router
-from app.controllers.tasks import router as task_router
+from app.tasks.router import router as task_router
+from app.users.router import router as auth_router
 from infrastructure.cache import get_redis_connection
 from infrastructure.database import engine
 

@@ -4,13 +4,60 @@ from typing import Annotated, Any
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.dependencies.services import get_user_service
-from app.models import User
-from app.services.user import UserService
+from app.users.models import User
+from app.users.oauth import OAuthService
+from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
+from app.users.repository import UserRepository
+from app.users.service import UserService
 from app.settings import settings
+from infrastructure.database import get_db_session
 
 bearer_scheme = HTTPBearer(auto_error=False)
+
+
+def get_user_repository(
+    db: AsyncSession = Depends(get_db_session),
+) -> UserRepository:
+    return UserRepository(db)
+
+
+def get_user_service(
+    user_repository: Annotated[
+        UserRepository,
+        Depends(get_user_repository),
+    ],
+) -> UserService:
+    return UserService(user_repository)
+
+
+def get_google_oauth_service(
+    user_service: Annotated[
+        UserService,
+        Depends(get_user_service),
+    ],
+) -> OAuthService:
+    provider = GoogleOAuthProvider(
+        settings.google_client_id,
+        settings.google_client_secret,
+        settings.google_redirect_uri,
+    )
+    return OAuthService(provider, user_service)
+
+
+def get_yandex_oauth_service(
+    user_service: Annotated[
+        UserService,
+        Depends(get_user_service),
+    ],
+) -> OAuthService:
+    provider = YandexOAuthProvider(
+        settings.yandex_client_id,
+        settings.yandex_client_secret,
+        settings.yandex_redirect_uri,
+    )
+    return OAuthService(provider, user_service)
 
 
 def create_access_token(data: dict[str, Any]) -> str:
