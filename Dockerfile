@@ -16,4 +16,4 @@ COPY . .
 
 EXPOSE 8000
 
-CMD ["gunicorn", "--config", "gunicorn.conf.py", "app.main:app"]
+CMD ["sh", "-c", "alembic upgrade head && exec gunicorn --config gunicorn.conf.py app.main:app"]

@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
 from app.dependencies.services import (
+    get_health_service,
     get_google_oauth_service,
     get_tasks_service,
     get_user_service,
@@ -161,6 +162,19 @@ def test_registration_login_and_task_auth(api_client):
     )
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_database_ping_reports_unavailable_when_connection_is_refused(api_client):
+    class UnavailableHealthService:
+        async def check_database(self):
+            raise ConnectionRefusedError("database is unavailable")
+
+    app.dependency_overrides[get_health_service] = UnavailableHealthService
+
+    response = api_client.get("/ping/db")
+
+    assert response.status_code == 503
+    assert response.json()["message"] == "postgres is unavailable"
 
 
 def test_google_login_redirects_with_state_cookie(api_client):

@@ -17,7 +17,7 @@ async def ping_db(
     try:
         await health_service.check_database()
         return {"message": "postgres is available"}
-    except SQLAlchemyError as exc:
+    except (OSError, SQLAlchemyError) as exc:
         return JSONResponse(
             status_code=503,
             content={"message": "postgres is unavailable", "detail": str(exc)},
