@@ -9,6 +9,7 @@ from repository import UserRepository
 from security import create_access_token, decode_access_token
 from settings import settings
 from service.user import (
+    GoogleAccountConflict,
     IncorrectPassword,
     UserAlreadyExists,
     UserNotFound,
@@ -72,3 +73,28 @@ def test_access_token_rejects_invalid_signature():
 
     with pytest.raises(jwt.InvalidTokenError):
         decode_access_token(token)
+
+
+def test_google_login_creates_and_reuses_google_user(user_service):
+    user = user_service.login_with_google("google-123", "alice@example.com")
+
+    assert user.email == "alice@example.com"
+    assert user.google_id == "google-123"
+    assert user.password is None
+    assert user_service.login_with_google(
+        "google-123",
+        "alice@example.com",
+    ).id == user.id
+
+
+def test_google_login_links_existing_email_and_rejects_conflict(user_service):
+    user = user_service.create_user("alice", "secret")
+    user.email = "alice@example.com"
+    user_service.user_repository.db.commit()
+
+    linked_user = user_service.login_with_google("google-123", "alice@example.com")
+    assert linked_user.id == user.id
+    assert linked_user.google_id == "google-123"
+
+    with pytest.raises(GoogleAccountConflict):
+        user_service.login_with_google("google-456", "alice@example.com")

@@ -20,6 +20,10 @@ class IncorrectPassword(Exception):
     pass
 
 
+class GoogleAccountConflict(Exception):
+    pass
+
+
 def _hash_password(password: str) -> str:
     salt = secrets.token_bytes(16)
     password_hash = hashlib.scrypt(
@@ -32,7 +36,10 @@ def _hash_password(password: str) -> str:
     return f"scrypt${salt.hex()}${password_hash.hex()}"
 
 
-def _verify_password(password: str, stored_password: str) -> bool:
+def _verify_password(password: str, stored_password: str | None) -> bool:
+    if stored_password is None:
+        return False
+
     scheme, salt_hex, expected_hash = stored_password.split("$")
     if scheme != "scrypt":
         return False
@@ -71,3 +78,31 @@ class UserService:
             raise IncorrectPassword
 
         return user
+
+    def login_with_google(self, google_id: str, email: str) -> User:
+        user = self.user_repository.get_user_by_google_id(google_id)
+        if user is not None:
+            return user
+
+        user = self.user_repository.get_user_by_email(email)
+        if user is not None:
+            if user.google_id is not None:
+                raise GoogleAccountConflict
+            try:
+                return self.user_repository.link_google_account(user, google_id)
+            except IntegrityError as exc:
+                raise GoogleAccountConflict from exc
+
+        username = email.partition("@")[0][:255]
+        if self.user_repository.get_user_by_username(username) is not None:
+            suffix = hashlib.sha256(google_id.encode("utf-8")).hexdigest()[:16]
+            username = f"{username[:238]}-{suffix}"
+
+        try:
+            return self.user_repository.create_google_user(
+                username=username,
+                email=email,
+                google_id=google_id,
+            )
+        except IntegrityError as exc:
+            raise GoogleAccountConflict from exc

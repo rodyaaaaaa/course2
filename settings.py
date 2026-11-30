@@ -1,9 +1,13 @@
 import os
 import secrets
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import quote
 
+from dotenv import load_dotenv
 from sqlalchemy.engine import URL
+
+load_dotenv(Path(__file__).with_name(".env"))
 
 
 @dataclass(frozen=True)
@@ -14,6 +18,18 @@ class Settings:
     algorithm: str = "HS256"
     access_token_expire_minutes: int = field(
         default_factory=lambda: int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+    )
+    google_client_id: str = field(
+        default_factory=lambda: os.getenv("GOOGLE_CLIENT_ID", "")
+    )
+    google_client_secret: str = field(
+        default_factory=lambda: os.getenv("GOOGLE_CLIENT_SECRET", "")
+    )
+    google_redirect_uri: str = field(
+        default_factory=lambda: os.getenv(
+            "GOOGLE_REDIRECT_URI",
+            "http://localhost:8000/auth/google/callback",
+        )
     )
     db_user: str = field(default_factory=lambda: os.getenv("DB_USER", "postgres"))
     db_password: str = field(
