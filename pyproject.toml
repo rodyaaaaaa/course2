@@ -22,10 +22,13 @@ gunicorn = "^27.0.1"
 pytest = ">=8.3,<10.0"
 aiosqlite = "^0.22.1"
 pytest-asyncio = "^1.5.0"
+factory-boy = "^3.3.3"
 
 [tool.pytest.ini_options]
+asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 pythonpath = ["."]
+testpaths = ["tests"]
 
 [build-system]
 requires = ["poetry-core>=2.0.0"]
