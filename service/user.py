@@ -1,6 +1,7 @@
 import hashlib
 import hmac
 import secrets
+from asyncio import to_thread
 
 from sqlalchemy.exc import IntegrityError
 
@@ -59,41 +60,38 @@ class UserService:
     def __init__(self, user_repository: UserRepository):
         self.user_repository = user_repository
 
-    def create_user(self, username: str, password: str) -> User:
-        if self.user_repository.get_user_by_username(username) is not None:
+    async def create_user(self, username: str, password: str) -> User:
+        if await self.user_repository.get_user_by_username(username) is not None:
             raise UserAlreadyExists
 
+        password_hash = await to_thread(_hash_password, password)
         try:
-            return self.user_repository.create_user(
-                username,
-                _hash_password(password),
-            )
+            return await self.user_repository.create_user(username, password_hash)
         except IntegrityError as exc:
             raise UserAlreadyExists from exc
 
-    def login(self, username: str, password: str) -> User:
-        user = self.user_repository.get_user_by_username(username)
+    async def login(self, username: str, password: str) -> User:
+        user = await self.user_repository.get_user_by_username(username)
         if user is None:
             raise UserNotFound
-        if not _verify_password(password, user.password):
+        if not await to_thread(_verify_password, password, user.password):
             raise IncorrectPassword
 
         return user
 
-    def login_with_oauth(self, profile: OAuthProfile) -> User:
-        user = self.user_repository.get_user_by_oauth_id(
-            profile.provider,
-            profile.provider_id,
+    async def login_with_oauth(self, profile: OAuthProfile) -> User:
+        user = await self.user_repository.get_user_by_oauth_id(
+            profile.provider, profile.provider_id
         )
         if user is not None:
             return user
 
-        user = self.user_repository.get_user_by_email(profile.email)
+        user = await self.user_repository.get_user_by_email(profile.email)
         if user is not None:
             if getattr(user, f"{profile.provider}_id") is not None:
                 raise OAuthAccountConflict
             try:
-                return self.user_repository.link_oauth_account(
+                return await self.user_repository.link_oauth_account(
                     user,
                     profile.provider,
                     profile.provider_id,
@@ -103,14 +101,14 @@ class UserService:
                 raise OAuthAccountConflict from exc
 
         username = profile.email.partition("@")[0][:255]
-        if self.user_repository.get_user_by_username(username) is not None:
+        if await self.user_repository.get_user_by_username(username) is not None:
             suffix = hashlib.sha256(
                 f"{profile.provider}:{profile.provider_id}".encode("utf-8")
             ).hexdigest()[:16]
             username = f"{username[:238]}-{suffix}"
 
         try:
-            return self.user_repository.create_oauth_user(
+                return await self.user_repository.create_oauth_user(
                 username=username,
                 email=profile.email,
                 provider=profile.provider,

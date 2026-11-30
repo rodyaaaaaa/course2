@@ -1,17 +1,17 @@
-from typing import Generator
+from collections.abc import AsyncIterator
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.ext.asyncio import (
+    AsyncSession,
+    async_sessionmaker,
+    create_async_engine,
+)
 
 from settings import settings
 
-engine = create_engine(settings.db_url, pool_pre_ping=True)
-SessionLocal = sessionmaker(engine, expire_on_commit=False)
+engine = create_async_engine(settings.db_url, pool_pre_ping=True)
+SessionLocal = async_sessionmaker(engine, expire_on_commit=False)
 
 
-def get_db_session() -> Generator[Session, None, None]:
-    db = SessionLocal()
-    try:
+async def get_db_session() -> AsyncIterator[AsyncSession]:
+    async with SessionLocal() as db:
         yield db
-    finally:
-        db.close()

@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy.orm import Session
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from cache.accessor import get_redis_connection
 from database import get_db_session
@@ -14,7 +14,9 @@ from service.user import UserService
 from settings import settings
 
 
-def get_tasks_repository(db: Session = Depends(get_db_session)) -> TaskRepository:
+def get_tasks_repository(
+    db: AsyncSession = Depends(get_db_session),
+) -> TaskRepository:
     return TaskRepository(db)
 
 
@@ -35,7 +37,9 @@ def get_tasks_service(
     return TaskService(task_repository, task_cache)
 
 
-def get_user_repository(db: Session = Depends(get_db_session)) -> UserRepository:
+def get_user_repository(
+    db: AsyncSession = Depends(get_db_session),
+) -> UserRepository:
     return UserRepository(db)
 
 

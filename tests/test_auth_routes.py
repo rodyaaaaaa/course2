@@ -1,50 +1,57 @@
+import asyncio
 from urllib.parse import parse_qs, urlparse
 
 import pytest
+from fastapi import Depends
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-from sqlalchemy.pool import StaticPool
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
+from sqlalchemy.pool import NullPool
 
+from database import get_db_session
 from dependency import (
     get_google_oauth_service,
     get_tasks_service,
-    get_user_repository,
     get_user_service,
     get_yandex_oauth_service,
 )
 from main import app
 from models import Base
-from repository import UserRepository
 from security import decode_access_token
 from service.oauth import OAuthService
 from service.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
 from service.user import UserService
+from typing import Annotated
 import service.oauth_providers as oauth_providers
 
 
 class EmptyTaskService:
-    def get_tasks(self):
+    async def get_tasks(self):
         return []
 
 
 @pytest.fixture
-def api_client():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
-        poolclass=StaticPool,
+def api_client(tmp_path):
+    database_path = (tmp_path / "auth.sqlite").as_posix()
+    engine = create_async_engine(
+        f"sqlite+aiosqlite:///{database_path}",
+        poolclass=NullPool,
     )
-    Base.metadata.create_all(engine)
+
+    async def create_tables():
+        async with engine.begin() as connection:
+            await connection.run_sync(Base.metadata.create_all)
+
+    asyncio.run(create_tables())
     original_overrides = app.dependency_overrides.copy()
 
-    with Session(engine) as db:
-        repository = UserRepository(db)
-        user_service = UserService(repository)
-        app.dependency_overrides[get_user_service] = lambda: user_service
-        app.dependency_overrides[get_user_repository] = lambda: repository
-        app.dependency_overrides[get_tasks_service] = EmptyTaskService
-        app.dependency_overrides[get_google_oauth_service] = lambda: OAuthService(
+    async def override_db_session():
+        async with AsyncSession(engine, expire_on_commit=False) as session:
+            yield session
+
+    def override_google_oauth_service(
+        user_service: Annotated[UserService, Depends(get_user_service)],
+    ) -> OAuthService:
+        return OAuthService(
             GoogleOAuthProvider(
                 "google-client",
                 "google-secret",
@@ -52,7 +59,11 @@ def api_client():
             ),
             user_service,
         )
-        app.dependency_overrides[get_yandex_oauth_service] = lambda: OAuthService(
+
+    def override_yandex_oauth_service(
+        user_service: Annotated[UserService, Depends(get_user_service)],
+    ) -> OAuthService:
+        return OAuthService(
             YandexOAuthProvider(
                 "yandex-client",
                 "yandex-secret",
@@ -60,13 +71,22 @@ def api_client():
             ),
             user_service,
         )
-        try:
-            with TestClient(app) as client:
-                yield client
-        finally:
-            app.dependency_overrides.clear()
-            app.dependency_overrides.update(original_overrides)
-    engine.dispose()
+
+    app.dependency_overrides[get_db_session] = override_db_session
+    app.dependency_overrides[get_tasks_service] = EmptyTaskService
+    app.dependency_overrides[get_google_oauth_service] = (
+        override_google_oauth_service
+    )
+    app.dependency_overrides[get_yandex_oauth_service] = (
+        override_yandex_oauth_service
+    )
+    try:
+        with TestClient(app) as client:
+            yield client
+    finally:
+        app.dependency_overrides.clear()
+        app.dependency_overrides.update(original_overrides)
+        asyncio.run(engine.dispose())
 
 
 def _mock_provider_requests(monkeypatch, provider, userinfo):

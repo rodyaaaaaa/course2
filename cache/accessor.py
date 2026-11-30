@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from redis import Redis
+from redis.asyncio import Redis
 
 from settings import settings
 

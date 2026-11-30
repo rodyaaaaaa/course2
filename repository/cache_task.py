@@ -1,6 +1,6 @@
 import json
 
-from redis import Redis
+from redis.asyncio import Redis
 
 from schemas import TaskSchema
 
@@ -11,8 +11,8 @@ class TaskCache:
     def __init__(self, redis_connection: Redis):
         self.redis = redis_connection
 
-    def get_tasks(self) -> list[TaskSchema] | None:
-        cached_tasks = self.redis.get(self._tasks_key)
+    async def get_tasks(self) -> list[TaskSchema] | None:
+        cached_tasks = await self.redis.get(self._tasks_key)
         if cached_tasks is None:
             return None
         return [
@@ -20,8 +20,8 @@ class TaskCache:
             for task in json.loads(cached_tasks)
         ]
 
-    def set_tasks(self, tasks: list[TaskSchema]) -> None:
+    async def set_tasks(self, tasks: list[TaskSchema]) -> None:
         serialized_tasks = json.dumps(
             [task.model_dump(mode="json") for task in tasks]
         )
-        self.redis.set(self._tasks_key, serialized_tasks)
+        await self.redis.set(self._tasks_key, serialized_tasks)

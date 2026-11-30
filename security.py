@@ -29,7 +29,7 @@ def decode_access_token(token: str) -> dict[str, Any]:
     )
 
 
-def get_current_user(
+async def get_current_user(
     credentials: Annotated[
         HTTPAuthorizationCredentials | None,
         Depends(bearer_scheme),
@@ -51,7 +51,7 @@ def get_current_user(
     if type(user_id) is not int:
         raise _unauthorized()
 
-    user = user_repository.get_user_by_id(user_id)
+    user = await user_repository.get_user_by_id(user_id)
     if user is None:
         raise _unauthorized()
     return user

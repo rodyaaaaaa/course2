@@ -1,7 +1,7 @@
 import pytest
 import jwt
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+import pytest_asyncio
+from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from models import Base
@@ -18,43 +18,46 @@ from service.user import (
 )
 
 
-@pytest.fixture
-def user_service():
-    engine = create_engine(
-        "sqlite://",
-        connect_args={"check_same_thread": False},
+@pytest_asyncio.fixture
+async def user_service():
+    engine = create_async_engine(
+        "sqlite+aiosqlite://",
         poolclass=StaticPool,
     )
-    Base.metadata.create_all(engine)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
 
-    with Session(engine) as db:
+    async with AsyncSession(engine, expire_on_commit=False) as db:
         yield UserService(UserRepository(db))
 
-    engine.dispose()
+    await engine.dispose()
 
 
-def test_create_user_hashes_password_and_login_returns_user(user_service):
-    user = user_service.create_user("alice", "secret")
+@pytest.mark.asyncio
+async def test_create_user_hashes_password_and_login_returns_user(user_service):
+    user = await user_service.create_user("alice", "secret")
 
     assert user.password != "secret"
-    logged_in_user = user_service.login("alice", "secret")
+    logged_in_user = await user_service.login("alice", "secret")
     assert logged_in_user.id == user.id
 
 
-def test_create_user_rejects_duplicate_username(user_service):
-    user_service.create_user("alice", "secret")
+@pytest.mark.asyncio
+async def test_create_user_rejects_duplicate_username(user_service):
+    await user_service.create_user("alice", "secret")
 
     with pytest.raises(UserAlreadyExists):
-        user_service.create_user("alice", "different")
+        await user_service.create_user("alice", "different")
 
 
-def test_login_rejects_unknown_user_and_wrong_password(user_service):
+@pytest.mark.asyncio
+async def test_login_rejects_unknown_user_and_wrong_password(user_service):
     with pytest.raises(UserNotFound):
-        user_service.login("missing", "secret")
+        await user_service.login("missing", "secret")
 
-    user_service.create_user("alice", "secret")
+    await user_service.create_user("alice", "secret")
     with pytest.raises(IncorrectPassword):
-        user_service.login("alice", "wrong")
+        await user_service.login("alice", "wrong")
 
 
 def test_access_token_contains_user_id_and_expiration():
@@ -76,26 +79,28 @@ def test_access_token_rejects_invalid_signature():
         decode_access_token(token)
 
 
-def test_google_login_creates_and_reuses_google_user(user_service):
+@pytest.mark.asyncio
+async def test_google_login_creates_and_reuses_google_user(user_service):
     profile = OAuthProfile(
         provider="google",
         provider_id="google-123",
         email="alice@example.com",
         name="Alice",
     )
-    user = user_service.login_with_oauth(profile)
+    user = await user_service.login_with_oauth(profile)
 
     assert user.email == "alice@example.com"
     assert user.google_id == "google-123"
     assert user.display_name == "Alice"
     assert user.password is None
-    assert user_service.login_with_oauth(profile).id == user.id
+    assert (await user_service.login_with_oauth(profile)).id == user.id
 
 
-def test_google_login_links_existing_email_and_rejects_conflict(user_service):
-    user = user_service.create_user("alice", "secret")
+@pytest.mark.asyncio
+async def test_google_login_links_existing_email_and_rejects_conflict(user_service):
+    user = await user_service.create_user("alice", "secret")
     user.email = "alice@example.com"
-    user_service.user_repository.db.commit()
+    await user_service.user_repository.db.commit()
 
     profile = OAuthProfile(
         provider="google",
@@ -103,7 +108,7 @@ def test_google_login_links_existing_email_and_rejects_conflict(user_service):
         email="alice@example.com",
         name="Alice",
     )
-    linked_user = user_service.login_with_oauth(profile)
+    linked_user = await user_service.login_with_oauth(profile)
     assert linked_user.id == user.id
     assert linked_user.google_id == "google-123"
 
@@ -114,10 +119,11 @@ def test_google_login_links_existing_email_and_rejects_conflict(user_service):
         name="Alice",
     )
     with pytest.raises(OAuthAccountConflict):
-        user_service.login_with_oauth(conflicting_profile)
+        await user_service.login_with_oauth(conflicting_profile)
 
 
-def test_oauth_providers_link_the_same_email_to_one_user(user_service):
+@pytest.mark.asyncio
+async def test_oauth_providers_link_the_same_email_to_one_user(user_service):
     google_profile = OAuthProfile(
         provider="google",
         provider_id="google-123",
@@ -131,8 +137,8 @@ def test_oauth_providers_link_the_same_email_to_one_user(user_service):
         name="Alice Yandex",
     )
 
-    google_user = user_service.login_with_oauth(google_profile)
-    yandex_user = user_service.login_with_oauth(yandex_profile)
+    google_user = await user_service.login_with_oauth(google_profile)
+    yandex_user = await user_service.login_with_oauth(yandex_profile)
 
     assert google_user.id == yandex_user.id
     assert yandex_user.google_id == "google-123"

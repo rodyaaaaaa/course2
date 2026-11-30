@@ -134,12 +134,15 @@ async def _finish_oauth_login(
     response_model=TokenResponse,
     status_code=status.HTTP_201_CREATED,
 )
-def register_user(
+async def register_user(
     user_data: Annotated[UserCreateSchema, Body()],
     user_service: Annotated[UserService, Depends(get_user_service)],
 ) -> TokenResponse:
     try:
-        user = user_service.create_user(user_data.username, user_data.password)
+        user = await user_service.create_user(
+            user_data.username,
+            user_data.password,
+        )
     except UserAlreadyExists:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
@@ -225,12 +228,12 @@ async def yandex_callback(
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(
+async def login(
     user_data: Annotated[UserLoginSchema, Body()],
     user_service: Annotated[UserService, Depends(get_user_service)],
 ) -> TokenResponse:
     try:
-        user = user_service.login(user_data.username, user_data.password)
+        user = await user_service.login(user_data.username, user_data.password)
     except (UserNotFound, IncorrectPassword):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

@@ -18,4 +18,4 @@ class OAuthService:
     async def login_with_code(self, code: str) -> User:
         access_token = await self.provider.exchange_code(code)
         profile = await self.provider.get_profile(access_token)
-        return self.user_service.login_with_oauth(profile)
+        return await self.user_service.login_with_oauth(profile)

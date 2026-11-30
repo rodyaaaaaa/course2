@@ -13,15 +13,15 @@ router = APIRouter(prefix="/task", tags=["task"])
 
 
 @router.get("/all")
-def get_tasks(
+async def get_tasks(
     current_user: Annotated[User, Depends(get_current_user)],
     task_service: Annotated[TaskService, Depends(get_tasks_service)],
 ) -> list[TaskSchema]:
-    return task_service.get_tasks()
+    return await task_service.get_tasks()
 
 
 @router.post("/")
-def create_task(
+async def create_task(
     task_schema: TaskSchema,
     current_user: Annotated[User, Depends(get_current_user)],
     task_repository: Annotated[
@@ -29,11 +29,12 @@ def create_task(
         Depends(get_tasks_repository),
     ],
 ) -> TaskSchema:
-    return TaskSchema.model_validate(task_repository.create_task(task_schema))
+    task = await task_repository.create_task(task_schema)
+    return TaskSchema.model_validate(task)
 
 
 @router.patch("/{task_id}")
-def update_task(
+async def update_task(
     task_id: int,
     task_schema: TaskSchema,
     current_user: Annotated[User, Depends(get_current_user)],
@@ -42,14 +43,14 @@ def update_task(
         Depends(get_tasks_repository),
     ],
 ) -> TaskSchema:
-    task = task_repository.update_task_name(task_id, task_schema.name)
+    task = await task_repository.update_task_name(task_id, task_schema.name)
     if task is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
     return TaskSchema.model_validate(task)
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_task(
+async def delete_task(
     task_id: int,
     current_user: Annotated[User, Depends(get_current_user)],
     task_repository: Annotated[
@@ -57,5 +58,5 @@ def delete_task(
         Depends(get_tasks_repository),
     ],
 ) -> None:
-    if not task_repository.delete_task(task_id):
+    if not await task_repository.delete_task(task_id):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Task not found")
