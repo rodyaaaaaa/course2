@@ -23,3 +23,11 @@ class Tasks(Base):
         ForeignKey("Categories.id"),
         nullable=True,
     )
+
+
+class User(Base):
+    __tablename__ = "Users"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    username: Mapped[str] = mapped_column(String(255), nullable=False, unique=True)
+    password: Mapped[str] = mapped_column(String(255), nullable=False)

@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from models import Tasks
 from schemas import TaskSchema
+from .user import UserRepository
 
 
 class TaskRepository:
@@ -47,3 +48,6 @@ class TaskRepository:
             return False
         self.db.commit()
         return True
+
+
+__all__ = ["TaskRepository", "UserRepository"]

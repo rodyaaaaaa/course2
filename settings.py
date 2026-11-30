@@ -1,4 +1,5 @@
 import os
+import secrets
 from dataclasses import dataclass, field
 from urllib.parse import quote
 
@@ -7,6 +8,13 @@ from sqlalchemy.engine import URL
 
 @dataclass(frozen=True)
 class Settings:
+    secret_key: str = field(
+        default_factory=lambda: os.getenv("SECRET_KEY") or secrets.token_urlsafe(64)
+    )
+    algorithm: str = "HS256"
+    access_token_expire_minutes: int = field(
+        default_factory=lambda: int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
+    )
     db_user: str = field(default_factory=lambda: os.getenv("DB_USER", "postgres"))
     db_password: str = field(
         default_factory=lambda: os.getenv("DB_PASSWORD", "password")
@@ -26,6 +34,12 @@ class Settings:
     cache_password: str | None = field(
         default_factory=lambda: os.getenv("CACHE_PASSWORD")
     )
+
+    def __post_init__(self) -> None:
+        if len(self.secret_key.encode("utf-8")) < 32:
+            raise ValueError("SECRET_KEY must contain at least 32 bytes")
+        if self.access_token_expire_minutes < 1:
+            raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be positive")
 
     @property
     def db_url(self) -> str:

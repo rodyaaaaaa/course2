@@ -3,7 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from dependency import get_tasks_repository, get_tasks_service
+from models import User
 from repository import TaskRepository
+from security import get_current_user
 from schemas import TaskSchema
 from service.task import TaskService
 
@@ -12,6 +14,7 @@ router = APIRouter(prefix="/task", tags=["task"])
 
 @router.get("/all")
 def get_tasks(
+    current_user: Annotated[User, Depends(get_current_user)],
     task_service: Annotated[TaskService, Depends(get_tasks_service)],
 ) -> list[TaskSchema]:
     return task_service.get_tasks()
@@ -20,6 +23,7 @@ def get_tasks(
 @router.post("/")
 def create_task(
     task_schema: TaskSchema,
+    current_user: Annotated[User, Depends(get_current_user)],
     task_repository: Annotated[
         TaskRepository,
         Depends(get_tasks_repository),
@@ -32,6 +36,7 @@ def create_task(
 def update_task(
     task_id: int,
     task_schema: TaskSchema,
+    current_user: Annotated[User, Depends(get_current_user)],
     task_repository: Annotated[
         TaskRepository,
         Depends(get_tasks_repository),
@@ -46,6 +51,7 @@ def update_task(
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_task(
     task_id: int,
+    current_user: Annotated[User, Depends(get_current_user)],
     task_repository: Annotated[
         TaskRepository,
         Depends(get_tasks_repository),

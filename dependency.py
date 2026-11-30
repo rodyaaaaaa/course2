@@ -5,9 +5,10 @@ from sqlalchemy.orm import Session
 
 from cache.accessor import get_redis_connection
 from database import get_db_session
-from repository import TaskRepository
+from repository import TaskRepository, UserRepository
 from repository.cache_task import TaskCache
 from service.task import TaskService
+from service.user import UserService
 
 
 def get_tasks_repository(db: Session = Depends(get_db_session)) -> TaskRepository:
@@ -29,3 +30,16 @@ def get_tasks_service(
     ],
 ) -> TaskService:
     return TaskService(task_repository, task_cache)
+
+
+def get_user_repository(db: Session = Depends(get_db_session)) -> UserRepository:
+    return UserRepository(db)
+
+
+def get_user_service(
+    user_repository: Annotated[
+        UserRepository,
+        Depends(get_user_repository),
+    ],
+) -> UserService:
+    return UserService(user_repository)
