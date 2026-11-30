@@ -48,6 +48,7 @@ services:
       YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID:-}
       YANDEX_CLIENT_SECRET: ${YANDEX_CLIENT_SECRET:-}
       YANDEX_REDIRECT_URI: ${YANDEX_REDIRECT_URI:-http://localhost:8000/auth/yandex/callback}
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
     ports:
       - "${PORT:-8000}:8000"
     restart: unless-stopped

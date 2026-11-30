@@ -16,6 +16,7 @@ pyjwt = ">=2.10,<3"
 httpx = ">=0.28,<0.29"
 python-dotenv = "^1.2.4"
 asyncpg = "^0.32.0"
+gunicorn = "^27.0.1"
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.3,<10.0"
