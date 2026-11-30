@@ -52,6 +52,12 @@ class Settings:
         default_factory=lambda: int(os.getenv("DB_PORT", "5432"))
     )
     db_name: str = field(default_factory=lambda: os.getenv("DB_NAME", "pomodoro"))
+    test_database_url: str = field(
+        default_factory=lambda: os.getenv(
+            "TEST_DATABASE_URL",
+            "postgresql+asyncpg://test:test@localhost:5433/test_db",
+        )
+    )
     cache_host: str = field(
         default_factory=lambda: os.getenv("CACHE_HOST", "localhost")
     )
