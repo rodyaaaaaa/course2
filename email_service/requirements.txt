@@ -1,0 +1,2 @@
+aio-pika>=10.2.3,<11
+python-dotenv>=1.2,<2

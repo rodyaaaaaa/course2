@@ -68,14 +68,11 @@ class Settings:
     cache_password: str | None = field(
         default_factory=lambda: os.getenv("CACHE_PASSWORD")
     )
-    celery_broker_url: str = field(
+    rabbitmq_url: str = field(
         default_factory=lambda: os.getenv(
-            "CELERY_BROKER_URL",
-            "pyamqp://guest:guest@localhost//",
+            "RABBITMQ_URL",
+            "amqp://guest:guest@localhost/",
         )
-    )
-    celery_timezone: str = field(
-        default_factory=lambda: os.getenv("CELERY_TIMEZONE", "UTC")
     )
 
     def __post_init__(self) -> None:

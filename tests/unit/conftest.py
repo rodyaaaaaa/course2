@@ -6,6 +6,7 @@ import pytest
 from app.tasks.cache import TaskCache
 from app.tasks.models import Tasks
 from app.tasks.repository import TaskRepository
+from app.users.email_publisher import EmailPublisher
 from app.users.models import User
 from app.users.oauth_provider import OAuthProvider
 from app.users.repository import UserRepository
@@ -69,9 +70,6 @@ def mock_oauth_provider():
     return AsyncMock(spec=OAuthProvider)
 
 
-@pytest.fixture(autouse=True)
-def disable_celery_dispatch(monkeypatch):
-    monkeypatch.setattr(
-        "app.users.service.send_welcome_email_task.delay",
-        lambda username: None,
-    )
+@pytest.fixture
+def mock_email_publisher():
+    return AsyncMock(spec=EmailPublisher)

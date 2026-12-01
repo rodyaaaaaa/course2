@@ -6,6 +6,8 @@ from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.dependencies.email import get_email_publisher
+from app.users.email_publisher import EmailPublisher
 from app.users.models import User
 from app.users.oauth import OAuthService
 from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
@@ -28,8 +30,12 @@ def get_user_service(
         UserRepository,
         Depends(get_user_repository),
     ],
+    email_publisher: Annotated[
+        EmailPublisher,
+        Depends(get_email_publisher),
+    ],
 ) -> UserService:
-    return UserService(user_repository)
+    return UserService(user_repository, email_publisher)
 
 
 def get_google_oauth_service(

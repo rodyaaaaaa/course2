@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 from app.models.base import Base
 from app.settings import settings
 from app.tasks.models import Categories, Tasks
+from app.users.email_publisher import EmailPublisher
 from app.users.models import User
 from app.users.oauth_providers import GoogleOAuthProvider
 
@@ -83,9 +84,8 @@ def mock_google_provider(monkeypatch):
     return provider
 
 
-@pytest.fixture(autouse=True)
-def disable_celery_dispatch(monkeypatch):
-    monkeypatch.setattr(
-        "app.users.service.send_welcome_email_task.delay",
-        lambda username: None,
-    )
+@pytest.fixture
+def mock_email_publisher():
+    publisher = AsyncMock(spec=EmailPublisher)
+    publisher.publish.return_value = "test-correlation-id"
+    return publisher

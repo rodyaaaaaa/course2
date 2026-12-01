@@ -19,6 +19,7 @@ from app.users.dependencies import (
     get_user_service,
     get_yandex_oauth_service,
 )
+from app.users.email_publisher import EmailPublisher
 from app.users.oauth import OAuthService
 from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
 from app.users.service import UserService
@@ -31,7 +32,7 @@ class EmptyTaskService:
 
 
 @pytest.fixture
-def api_client(tmp_path):
+def api_client(tmp_path, monkeypatch, mock_email_publisher):
     database_path = (tmp_path / "auth.sqlite").as_posix()
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{database_path}",
@@ -42,6 +43,14 @@ def api_client(tmp_path):
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
 
+    async def connect_email_publisher(cls, rabbitmq_url):
+        return mock_email_publisher
+
+    monkeypatch.setattr(
+        EmailPublisher,
+        "connect",
+        classmethod(connect_email_publisher),
+    )
     asyncio.run(create_tables())
     original_overrides = app.dependency_overrides.copy()
 
@@ -131,17 +140,7 @@ def _mock_provider_requests(monkeypatch, provider, userinfo):
     )
 
 
-def test_registration_login_and_task_auth(api_client, monkeypatch):
-    sent_welcome_emails = []
-
-    def record_welcome_email(username):
-        sent_welcome_emails.append(username)
-
-    monkeypatch.setattr(
-        "app.users.service.send_welcome_email_task.delay",
-        record_welcome_email,
-    )
-
+def test_registration_login_and_task_auth(api_client, mock_email_publisher):
     assert api_client.get("/task/all").status_code == 401
 
     registration = api_client.post(
@@ -153,7 +152,10 @@ def test_registration_login_and_task_auth(api_client, monkeypatch):
         },
     )
     assert registration.status_code == 201
-    assert sent_welcome_emails == ["alice@example.com"]
+    mock_email_publisher.publish.assert_awaited_once()
+    welcome_email = mock_email_publisher.publish.await_args.args[0]
+    assert welcome_email.user_email == "alice@example.com"
+    assert welcome_email.subject == "Welcome"
     registration_data = registration.json()
     assert decode_access_token(registration_data["access_token"])["user_id"] == (
         registration_data["user_id"]
@@ -181,6 +183,27 @@ def test_registration_login_and_task_auth(api_client, monkeypatch):
     )
     assert response.status_code == 200
     assert response.json() == []
+
+
+def test_send_email_endpoint_returns_correlation_id(
+    api_client,
+    mock_email_publisher,
+):
+    response = api_client.post(
+        "/send-email/",
+        json={
+            "subject": "Test",
+            "user_email": "alice@example.com",
+            "message": "Test message",
+        },
+    )
+
+    assert response.status_code == 202
+    assert response.json() == {
+        "status": "queued",
+        "correlation_id": "test-correlation-id",
+    }
+    mock_email_publisher.publish.assert_awaited_once()
 
 
 def test_database_ping_reports_unavailable_when_connection_is_refused(api_client):

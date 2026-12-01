@@ -19,7 +19,7 @@ from app.settings import settings
 
 
 @pytest_asyncio.fixture
-async def user_service():
+async def user_service(mock_email_publisher):
     engine = create_async_engine(
         "sqlite+aiosqlite://",
         poolclass=StaticPool,
@@ -28,7 +28,7 @@ async def user_service():
         await connection.run_sync(Base.metadata.create_all)
 
     async with AsyncSession(engine, expire_on_commit=False) as db:
-        yield UserService(UserRepository(db))
+        yield UserService(UserRepository(db), mock_email_publisher)
 
     await engine.dispose()
 

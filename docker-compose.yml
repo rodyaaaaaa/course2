@@ -33,6 +33,7 @@ services:
       - "127.0.0.1:5672:5672"
       - "127.0.0.1:15672:15672"
     volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
       - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
     healthcheck:
       test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
@@ -61,8 +62,7 @@ services:
       YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID:-}
       YANDEX_CLIENT_SECRET: ${YANDEX_CLIENT_SECRET:-}
       YANDEX_REDIRECT_URI: ${YANDEX_REDIRECT_URI:-http://localhost:8000/auth/yandex/callback}
-      CELERY_BROKER_URL: ${CELERY_BROKER_URL_DOCKER:-pyamqp://guest:guest@rabbitmq//}
-      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-UTC}
+      RABBITMQ_URL: ${RABBITMQ_URL_DOCKER:-amqp://guest:guest@rabbitmq/}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
     ports:
       - "${PORT:-8000}:8000"
@@ -75,41 +75,17 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  worker:
+  email-service:
     build:
-      context: .
+      context: ./email_service
       dockerfile: Dockerfile
-    command: ["celery", "-A", "celery_app:app", "worker", "--loglevel=info"]
     environment:
-      CELERY_BROKER_URL: ${CELERY_BROKER_URL_DOCKER:-pyamqp://guest:guest@rabbitmq//}
-      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-UTC}
-    restart: unless-stopped
-    depends_on:
-      rabbitmq:
-        condition: service_healthy
-
-  flower:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    command:
-      [
-        "celery",
-        "-A",
-        "celery_app:app",
-        "flower",
-        "--address=0.0.0.0",
-        "--port=5555",
-      ]
-    environment:
-      CELERY_BROKER_URL: ${CELERY_BROKER_URL_DOCKER:-pyamqp://guest:guest@rabbitmq//}
-      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-UTC}
-    ports:
-      - "127.0.0.1:5555:5555"
-    restart: unless-stopped
+      RABBITMQ_URL: ${RABBITMQ_URL_DOCKER:-amqp://guest:guest@rabbitmq/}
+    restart: on-failure
     depends_on:
       rabbitmq:
         condition: service_healthy
 
 volumes:
   postgres_data:
+  rabbitmq_data:

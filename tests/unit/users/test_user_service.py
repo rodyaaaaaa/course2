@@ -10,24 +10,23 @@ from app.users.service import (
 
 async def test_create_user_persists_a_password_hash(
     mock_user_repository,
+    mock_email_publisher,
     user_factory,
-    monkeypatch,
 ):
-    queued_users = []
     user = user_factory(username="alice", email="alice@example.com")
     mock_user_repository.get_user_by_username.return_value = None
     mock_user_repository.get_user_by_email.return_value = None
     mock_user_repository.create_user.return_value = user
-    monkeypatch.setattr(
-        "app.users.service.send_welcome_email_task.delay",
-        queued_users.append,
-    )
-    service = UserService(mock_user_repository)
+    service = UserService(mock_user_repository, mock_email_publisher)
 
-    result = await service.create_user("alice", "secret")
+    result = await service.create_user("alice", "secret", "alice@example.com")
 
     assert result is user
-    assert queued_users == ["alice@example.com"]
+    mock_email_publisher.publish.assert_awaited_once()
+    assert (
+        mock_email_publisher.publish.await_args.args[0].user_email
+        == "alice@example.com"
+    )
     saved_password = mock_user_repository.create_user.await_args.args[1]
     assert saved_password.startswith("scrypt$")
     assert saved_password != "secret"
@@ -35,6 +34,7 @@ async def test_create_user_persists_a_password_hash(
 
 async def test_create_user_rejects_existing_username(
     mock_user_repository,
+    mock_email_publisher,
     user_factory,
 ):
     mock_user_repository.get_user_by_username.return_value = user_factory(
@@ -42,13 +42,17 @@ async def test_create_user_rejects_existing_username(
     )
 
     with pytest.raises(UserAlreadyExists):
-        await UserService(mock_user_repository).create_user("alice", "secret")
+        await UserService(mock_user_repository, mock_email_publisher).create_user(
+            "alice",
+            "secret",
+        )
 
     mock_user_repository.create_user.assert_not_awaited()
 
 
 async def test_create_user_rejects_existing_email(
     mock_user_repository,
+    mock_email_publisher,
     user_factory,
 ):
     mock_user_repository.get_user_by_username.return_value = None
@@ -57,7 +61,7 @@ async def test_create_user_rejects_existing_email(
     )
 
     with pytest.raises(UserAlreadyExists):
-        await UserService(mock_user_repository).create_user(
+        await UserService(mock_user_repository, mock_email_publisher).create_user(
             "alice",
             "secret",
             "alice@example.com",
@@ -68,28 +72,27 @@ async def test_create_user_rejects_existing_email(
 
 async def test_create_user_without_email_does_not_queue_email(
     mock_user_repository,
+    mock_email_publisher,
     user_factory,
-    monkeypatch,
 ):
-    queued_addresses = []
     user = user_factory(username="alice", email=None)
     mock_user_repository.get_user_by_username.return_value = None
     mock_user_repository.create_user.return_value = user
-    monkeypatch.setattr(
-        "app.users.service.send_welcome_email_task.delay",
-        queued_addresses.append,
+
+    await UserService(mock_user_repository, mock_email_publisher).create_user(
+        "alice",
+        "secret",
     )
 
-    await UserService(mock_user_repository).create_user("alice", "secret")
-
-    assert queued_addresses == []
+    mock_email_publisher.publish.assert_not_awaited()
 
 
 async def test_login_accepts_correct_password_and_rejects_wrong_password(
     mock_user_repository,
+    mock_email_publisher,
     user_factory,
 ):
-    service = UserService(mock_user_repository)
+    service = UserService(mock_user_repository, mock_email_publisher)
     mock_user_repository.get_user_by_username.return_value = None
     mock_user_repository.create_user.side_effect = (
         lambda username, password, email: user_factory(
@@ -106,8 +109,14 @@ async def test_login_accepts_correct_password_and_rejects_wrong_password(
         await service.login("alice", "wrong")
 
 
-async def test_login_rejects_unknown_username(mock_user_repository):
+async def test_login_rejects_unknown_username(
+    mock_user_repository,
+    mock_email_publisher,
+):
     mock_user_repository.get_user_by_username.return_value = None
 
     with pytest.raises(UserNotFound):
-        await UserService(mock_user_repository).login("missing", "secret")
+        await UserService(
+            mock_user_repository,
+            mock_email_publisher,
+        ).login("missing", "secret")

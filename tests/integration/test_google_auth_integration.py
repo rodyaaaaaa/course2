@@ -12,11 +12,12 @@ pytestmark = pytest.mark.asyncio(loop_scope="session")
 async def test_google_auth_creates_new_user(
     db_session,
     mock_google_provider,
+    mock_email_publisher,
 ):
     user_repository = UserRepository(db_session)
     auth_service = OAuthService(
         mock_google_provider,
-        UserService(user_repository),
+        UserService(user_repository, mock_email_publisher),
     )
 
     user = await auth_service.login_with_code("fake-code")
@@ -35,6 +36,7 @@ async def test_google_auth_creates_new_user(
 async def test_google_auth_logs_in_existing_user_without_duplicate(
     db_session,
     mock_google_provider,
+    mock_email_publisher,
 ):
     existing_user = User(
         username="old-user",
@@ -55,7 +57,7 @@ async def test_google_auth_logs_in_existing_user_without_duplicate(
     user_repository = UserRepository(db_session)
     auth_service = OAuthService(
         mock_google_provider,
-        UserService(user_repository),
+        UserService(user_repository, mock_email_publisher),
     )
     authenticated_user = await auth_service.login_with_code("fake-code")
     user_count = await db_session.scalar(select(func.count()).select_from(User))

@@ -5,10 +5,11 @@ from asyncio import to_thread
 
 from sqlalchemy.exc import IntegrityError
 
+from app.schemas.email import EmailBody
+from app.users.email_publisher import EmailPublisher
 from app.users.models import User
 from app.users.oauth_provider import OAuthProfile
 from app.users.repository import UserRepository
-from app.users.tasks import send_welcome_email_task
 
 
 class UserAlreadyExists(Exception):
@@ -58,8 +59,13 @@ def _verify_password(password: str, stored_password: str | None) -> bool:
 
 
 class UserService:
-    def __init__(self, user_repository: UserRepository):
+    def __init__(
+        self,
+        user_repository: UserRepository,
+        email_publisher: EmailPublisher,
+    ):
         self.user_repository = user_repository
+        self.email_publisher = email_publisher
 
     async def get_user_by_id(self, user_id: int) -> User | None:
         return await self.user_repository.get_user_by_id(user_id)
@@ -88,7 +94,13 @@ class UserService:
         except IntegrityError as exc:
             raise UserAlreadyExists from exc
         if user.email is not None:
-            send_welcome_email_task.delay(user.email)
+            await self.email_publisher.publish(
+                EmailBody(
+                    subject="Welcome",
+                    user_email=user.email,
+                    message=f"Welcome, {user.username}!",
+                )
+            )
         return user
 
     async def login(self, username: str, password: str) -> User:
