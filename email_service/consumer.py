@@ -3,8 +3,11 @@ import json
 import os
 from typing import Any
 
-import aio_pika
+from aiokafka import AIOKafkaConsumer, AIOKafkaProducer
+from aiokafka.structs import ConsumerRecord
 from dotenv import load_dotenv
+
+from app.kafka_topics import ensure_email_topics
 
 load_dotenv()
 
@@ -20,58 +23,59 @@ async def send_email(email_body: dict[str, Any]) -> None:
 
 
 async def process_message(
-    message: aio_pika.IncomingMessage,
-    exchange: aio_pika.abc.AbstractExchange,
+    message: ConsumerRecord,
+    consumer: AIOKafkaConsumer,
+    producer: AIOKafkaProducer,
 ) -> None:
-    async with message.process():
-        email_body = json.loads(message.body)
-        try:
-            await send_email(email_body)
-            result = {"status": "success"}
-        except Exception as exc:
-            result = {"status": "failed", "reason": str(exc)}
-        result["correlation_id"] = message.correlation_id
+    email_body = json.loads(message.value)
+    correlation_id = next(
+        (
+            value.decode("utf-8")
+            for name, value in (message.headers or [])
+            if name == "correlation_id"
+        ),
+        None,
+    )
+    try:
+        await send_email(email_body)
+        result = {"status": "success"}
+    except Exception as exc:
+        result = {"status": "failed", "reason": str(exc)}
+    result["correlation_id"] = correlation_id
 
-        await exchange.publish(
-            aio_pika.Message(
-                body=json.dumps(result).encode("utf-8"),
-                content_type="application/json",
-                delivery_mode=aio_pika.DeliveryMode.PERSISTENT,
-                correlation_id=message.correlation_id,
-            ),
-            routing_key="callback",
-        )
+    await producer.send_and_wait(
+        "email.result",
+        value=json.dumps(result).encode("utf-8"),
+        key=message.key,
+        headers=message.headers,
+    )
+    await consumer.commit()
 
 
 async def main() -> None:
-    rabbitmq_url = os.getenv(
-        "RABBITMQ_URL",
-        "amqp://guest:guest@localhost/",
+    bootstrap_servers = os.getenv(
+        "KAFKA_BOOTSTRAP_SERVERS",
+        "localhost:29092",
     )
-    connection = await aio_pika.connect_robust(rabbitmq_url)
+    await ensure_email_topics(bootstrap_servers)
+    consumer = AIOKafkaConsumer(
+        "email.send",
+        bootstrap_servers=bootstrap_servers,
+        group_id="email-service",
+        enable_auto_commit=False,
+        auto_offset_reset="earliest",
+    )
+    producer = AIOKafkaProducer(bootstrap_servers=bootstrap_servers)
+    await consumer.start()
     try:
-        channel = await connection.channel()
-        await channel.set_qos(prefetch_count=10)
-        exchange = await channel.declare_exchange(
-            "email_exchange",
-            aio_pika.ExchangeType.DIRECT,
-            durable=True,
-        )
-        queue = await channel.declare_queue("email_queue", durable=True)
-        await queue.bind(exchange, routing_key="send_email")
-        callback_queue = await channel.declare_queue(
-            "callback_queue",
-            durable=True,
-        )
-        await callback_queue.bind(exchange, routing_key="callback")
-
-        async def on_message(message: aio_pika.IncomingMessage) -> None:
-            await process_message(message, exchange)
-
-        await queue.consume(on_message)
-        await asyncio.Future()
+        await producer.start()
+        try:
+            async for message in consumer:
+                await process_message(message, consumer, producer)
+        finally:
+            await producer.stop()
     finally:
-        await connection.close()
+        await consumer.stop()
 
 
 if __name__ == "__main__":

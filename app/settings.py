@@ -68,10 +68,10 @@ class Settings:
     cache_password: str | None = field(
         default_factory=lambda: os.getenv("CACHE_PASSWORD")
     )
-    rabbitmq_url: str = field(
+    kafka_bootstrap_servers: str = field(
         default_factory=lambda: os.getenv(
-            "RABBITMQ_URL",
-            "amqp://guest:guest@localhost/",
+            "KAFKA_BOOTSTRAP_SERVERS",
+            "localhost:29092",
         )
     )
 

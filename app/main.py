@@ -1,9 +1,11 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI
 
 from app.settings import settings
+from app.kafka_topics import ensure_email_topics
 from app.controllers.email import router as email_router
 from app.controllers.ping import router as ping_router
 from app.tasks.router import router as task_router
@@ -15,12 +17,16 @@ from infrastructure.database import engine
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    email_publisher = await EmailPublisher.connect(settings.rabbitmq_url)
-    app.state.email_publisher = email_publisher
+    await ensure_email_topics(settings.kafka_bootstrap_servers)
+    producer = AIOKafkaProducer(
+        bootstrap_servers=settings.kafka_bootstrap_servers
+    )
+    await producer.start()
+    app.state.email_publisher = EmailPublisher(producer)
     try:
         yield
     finally:
-        await email_publisher.close()
+        await producer.stop()
         await engine.dispose()
         if get_redis_connection.cache_info().currsize:
             await get_redis_connection().aclose()

@@ -1,6 +1,9 @@
 import asyncio
+import json
 from typing import Annotated
+from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlparse
+from uuid import UUID
 
 import app.users.oauth_providers as oauth_providers
 import pytest
@@ -19,7 +22,6 @@ from app.users.dependencies import (
     get_user_service,
     get_yandex_oauth_service,
 )
-from app.users.email_publisher import EmailPublisher
 from app.users.oauth import OAuthService
 from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
 from app.users.service import UserService
@@ -32,7 +34,7 @@ class EmptyTaskService:
 
 
 @pytest.fixture
-def api_client(tmp_path, monkeypatch, mock_email_publisher):
+def api_client(tmp_path, monkeypatch):
     database_path = (tmp_path / "auth.sqlite").as_posix()
     engine = create_async_engine(
         f"sqlite+aiosqlite:///{database_path}",
@@ -43,14 +45,9 @@ def api_client(tmp_path, monkeypatch, mock_email_publisher):
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
 
-    async def connect_email_publisher(cls, rabbitmq_url):
-        return mock_email_publisher
-
-    monkeypatch.setattr(
-        EmailPublisher,
-        "connect",
-        classmethod(connect_email_publisher),
-    )
+    producer = AsyncMock()
+    monkeypatch.setattr("app.main.ensure_email_topics", AsyncMock())
+    monkeypatch.setattr("app.main.AIOKafkaProducer", lambda **kwargs: producer)
     asyncio.run(create_tables())
     original_overrides = app.dependency_overrides.copy()
 
@@ -92,6 +89,7 @@ def api_client(tmp_path, monkeypatch, mock_email_publisher):
     )
     try:
         with TestClient(app) as client:
+            client.kafka_producer = producer
             yield client
     finally:
         app.dependency_overrides.clear()
@@ -140,7 +138,7 @@ def _mock_provider_requests(monkeypatch, provider, userinfo):
     )
 
 
-def test_registration_login_and_task_auth(api_client, mock_email_publisher):
+def test_registration_login_and_task_auth(api_client):
     assert api_client.get("/task/all").status_code == 401
 
     registration = api_client.post(
@@ -152,10 +150,15 @@ def test_registration_login_and_task_auth(api_client, mock_email_publisher):
         },
     )
     assert registration.status_code == 201
-    mock_email_publisher.publish.assert_awaited_once()
-    welcome_email = mock_email_publisher.publish.await_args.args[0]
-    assert welcome_email.user_email == "alice@example.com"
-    assert welcome_email.subject == "Welcome"
+    api_client.kafka_producer.send_and_wait.assert_awaited_once()
+    topic = api_client.kafka_producer.send_and_wait.await_args.args[0]
+    kwargs = api_client.kafka_producer.send_and_wait.await_args.kwargs
+    assert topic == "email.send"
+    welcome_email = json.loads(kwargs["value"])
+    assert welcome_email["user_email"] == "alice@example.com"
+    assert welcome_email["subject"] == "Welcome"
+    assert kwargs["key"] == b"alice@example.com"
+    UUID(dict(kwargs["headers"])["correlation_id"].decode("utf-8"))
     registration_data = registration.json()
     assert decode_access_token(registration_data["access_token"])["user_id"] == (
         registration_data["user_id"]
@@ -185,10 +188,7 @@ def test_registration_login_and_task_auth(api_client, mock_email_publisher):
     assert response.json() == []
 
 
-def test_send_email_endpoint_returns_correlation_id(
-    api_client,
-    mock_email_publisher,
-):
+def test_send_email_endpoint_returns_correlation_id(api_client):
     response = api_client.post(
         "/send-email/",
         json={
@@ -199,11 +199,15 @@ def test_send_email_endpoint_returns_correlation_id(
     )
 
     assert response.status_code == 202
-    assert response.json() == {
-        "status": "queued",
-        "correlation_id": "test-correlation-id",
-    }
-    mock_email_publisher.publish.assert_awaited_once()
+    api_client.kafka_producer.send_and_wait.assert_awaited_once()
+    topic = api_client.kafka_producer.send_and_wait.await_args.args[0]
+    kwargs = api_client.kafka_producer.send_and_wait.await_args.kwargs
+    assert response.json()["status"] == "queued"
+    assert topic == "email.send"
+    assert json.loads(kwargs["value"])["user_email"] == "alice@example.com"
+    assert response.json()["correlation_id"] == (
+        dict(kwargs["headers"])["correlation_id"].decode("utf-8")
+    )
 
 
 def test_database_ping_reports_unavailable_when_connection_is_refused(api_client):

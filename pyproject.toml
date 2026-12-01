@@ -17,7 +17,7 @@ httpx = ">=0.28,<0.29"
 python-dotenv = "^1.2.4"
 asyncpg = "^0.32.0"
 gunicorn = "^27.0.1"
-aio-pika = "^10.2.3"
+aiokafka = "^0.15.0"
 
 [tool.poetry.group.dev.dependencies]
 pytest = ">=8.3,<10.0"
