@@ -67,3 +67,11 @@ def mock_task_cache():
 @pytest.fixture
 def mock_oauth_provider():
     return AsyncMock(spec=OAuthProvider)
+
+
+@pytest.fixture(autouse=True)
+def disable_celery_dispatch(monkeypatch):
+    monkeypatch.setattr(
+        "app.users.service.send_welcome_email_task.delay",
+        lambda username: None,
+    )

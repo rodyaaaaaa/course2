@@ -1,9 +1,6 @@
-import asyncio
 import hashlib
 import hmac
-import logging
 import secrets
-import time
 from asyncio import to_thread
 
 from sqlalchemy.exc import IntegrityError
@@ -11,8 +8,7 @@ from sqlalchemy.exc import IntegrityError
 from app.users.models import User
 from app.users.oauth_provider import OAuthProfile
 from app.users.repository import UserRepository
-
-logger = logging.getLogger(__name__)
+from app.users.tasks import send_welcome_email_task
 
 
 class UserAlreadyExists(Exception):
@@ -29,16 +25,6 @@ class IncorrectPassword(Exception):
 
 class OAuthAccountConflict(Exception):
     pass
-
-
-def send_welcome_email(username: str) -> None:
-    time.sleep(3)
-    logger.info("Welcome email sent to %s", username)
-
-
-async def send_welcome_email_async(username: str) -> None:
-    await asyncio.sleep(3)
-    logger.info("Welcome email sent to %s", username)
 
 
 def _hash_password(password: str) -> str:
@@ -78,15 +64,32 @@ class UserService:
     async def get_user_by_id(self, user_id: int) -> User | None:
         return await self.user_repository.get_user_by_id(user_id)
 
-    async def create_user(self, username: str, password: str) -> User:
+    async def create_user(
+        self,
+        username: str,
+        password: str,
+        email: str | None = None,
+    ) -> User:
         if await self.user_repository.get_user_by_username(username) is not None:
+            raise UserAlreadyExists
+        if (
+            email is not None
+            and await self.user_repository.get_user_by_email(email) is not None
+        ):
             raise UserAlreadyExists
 
         password_hash = await to_thread(_hash_password, password)
         try:
-            return await self.user_repository.create_user(username, password_hash)
+            user = await self.user_repository.create_user(
+                username,
+                password_hash,
+                email,
+            )
         except IntegrityError as exc:
             raise UserAlreadyExists from exc
+        if user.email is not None:
+            send_welcome_email_task.delay(user.email)
+        return user
 
     async def login(self, username: str, password: str) -> User:
         user = await self.user_repository.get_user_by_username(username)

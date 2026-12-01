@@ -28,8 +28,13 @@ class UserRepository:
             select(User).where(getattr(User, identity_field) == provider_id)
         )
 
-    async def create_user(self, username: str, password: str) -> User:
-        user = User(username=username, password=password)
+    async def create_user(
+        self,
+        username: str,
+        password: str,
+        email: str | None = None,
+    ) -> User:
+        user = User(username=username, password=password, email=email)
         self.db.add(user)
         try:
             await self.db.commit()

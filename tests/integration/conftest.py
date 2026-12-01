@@ -81,3 +81,11 @@ def mock_google_provider(monkeypatch):
         ),
     )
     return provider
+
+
+@pytest.fixture(autouse=True)
+def disable_celery_dispatch(monkeypatch):
+    monkeypatch.setattr(
+        "app.users.service.send_welcome_email_task.delay",
+        lambda username: None,
+    )

@@ -134,11 +134,11 @@ def _mock_provider_requests(monkeypatch, provider, userinfo):
 def test_registration_login_and_task_auth(api_client, monkeypatch):
     sent_welcome_emails = []
 
-    async def record_welcome_email(username):
+    def record_welcome_email(username):
         sent_welcome_emails.append(username)
 
     monkeypatch.setattr(
-        "app.users.router.send_welcome_email_async",
+        "app.users.service.send_welcome_email_task.delay",
         record_welcome_email,
     )
 
@@ -146,10 +146,14 @@ def test_registration_login_and_task_auth(api_client, monkeypatch):
 
     registration = api_client.post(
         "/auth/register",
-        json={"username": "alice", "password": "secret"},
+        json={
+            "username": "alice",
+            "password": "secret",
+            "email": "alice@example.com",
+        },
     )
     assert registration.status_code == 201
-    assert sent_welcome_emails == ["alice"]
+    assert sent_welcome_emails == ["alice@example.com"]
     registration_data = registration.json()
     assert decode_access_token(registration_data["access_token"])["user_id"] == (
         registration_data["user_id"]
@@ -157,7 +161,11 @@ def test_registration_login_and_task_auth(api_client, monkeypatch):
 
     duplicate = api_client.post(
         "/auth/register",
-        json={"username": "alice", "password": "secret"},
+        json={
+            "username": "alice",
+            "password": "secret",
+            "email": "alice@example.com",
+        },
     )
     assert duplicate.status_code == 409
 
