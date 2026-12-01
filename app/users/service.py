@@ -1,6 +1,9 @@
+import asyncio
 import hashlib
 import hmac
+import logging
 import secrets
+import time
 from asyncio import to_thread
 
 from sqlalchemy.exc import IntegrityError
@@ -8,6 +11,8 @@ from sqlalchemy.exc import IntegrityError
 from app.users.models import User
 from app.users.oauth_provider import OAuthProfile
 from app.users.repository import UserRepository
+
+logger = logging.getLogger(__name__)
 
 
 class UserAlreadyExists(Exception):
@@ -24,6 +29,16 @@ class IncorrectPassword(Exception):
 
 class OAuthAccountConflict(Exception):
     pass
+
+
+def send_welcome_email(username: str) -> None:
+    time.sleep(3)
+    logger.info("Welcome email sent to %s", username)
+
+
+async def send_welcome_email_async(username: str) -> None:
+    await asyncio.sleep(3)
+    logger.info("Welcome email sent to %s", username)
 
 
 def _hash_password(password: str) -> str:

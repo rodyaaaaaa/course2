@@ -5,6 +5,7 @@ from typing import Annotated
 from fastapi import (
     APIRouter,
     Body,
+    BackgroundTasks,
     Cookie,
     Depends,
     HTTPException,
@@ -37,6 +38,7 @@ from app.users.service import (
     UserAlreadyExists,
     UserNotFound,
     UserService,
+    send_welcome_email_async,
 )
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -136,6 +138,7 @@ async def _finish_oauth_login(
     status_code=status.HTTP_201_CREATED,
 )
 async def register_user(
+    background_tasks: BackgroundTasks,
     user_data: Annotated[UserCreateSchema, Body()],
     user_service: Annotated[UserService, Depends(get_user_service)],
 ) -> TokenResponse:
@@ -149,6 +152,8 @@ async def register_user(
             status_code=status.HTTP_409_CONFLICT,
             detail="Username already exists",
         ) from None
+
+    background_tasks.add_task(send_welcome_email_async, user.username)
 
     return TokenResponse(
         user_id=user.id,

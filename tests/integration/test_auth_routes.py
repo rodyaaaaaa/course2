@@ -131,7 +131,17 @@ def _mock_provider_requests(monkeypatch, provider, userinfo):
     )
 
 
-def test_registration_login_and_task_auth(api_client):
+def test_registration_login_and_task_auth(api_client, monkeypatch):
+    sent_welcome_emails = []
+
+    async def record_welcome_email(username):
+        sent_welcome_emails.append(username)
+
+    monkeypatch.setattr(
+        "app.users.router.send_welcome_email_async",
+        record_welcome_email,
+    )
+
     assert api_client.get("/task/all").status_code == 401
 
     registration = api_client.post(
@@ -139,6 +149,7 @@ def test_registration_login_and_task_auth(api_client):
         json={"username": "alice", "password": "secret"},
     )
     assert registration.status_code == 201
+    assert sent_welcome_emails == ["alice"]
     registration_data = registration.json()
     assert decode_access_token(registration_data["access_token"])["user_id"] == (
         registration_data["user_id"]

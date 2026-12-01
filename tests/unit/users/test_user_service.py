@@ -1,3 +1,5 @@
+import logging
+
 import pytest
 
 from app.users.service import (
@@ -5,6 +7,8 @@ from app.users.service import (
     UserAlreadyExists,
     UserNotFound,
     UserService,
+    send_welcome_email,
+    send_welcome_email_async,
 )
 
 
@@ -64,3 +68,32 @@ async def test_login_rejects_unknown_username(mock_user_repository):
 
     with pytest.raises(UserNotFound):
         await UserService(mock_user_repository).login("missing", "secret")
+
+
+def test_send_welcome_email_waits_and_logs(monkeypatch, caplog):
+    delays = []
+    monkeypatch.setattr(
+        "app.users.service.time.sleep",
+        lambda delay: delays.append(delay),
+    )
+    caplog.set_level(logging.INFO, logger="app.users.service")
+
+    send_welcome_email("alice")
+
+    assert delays == [3]
+    assert "Welcome email sent to alice" in caplog.text
+
+
+async def test_send_welcome_email_async_waits_and_logs(monkeypatch, caplog):
+    delays = []
+
+    async def record_sleep(delay):
+        delays.append(delay)
+
+    monkeypatch.setattr("app.users.service.asyncio.sleep", record_sleep)
+    caplog.set_level(logging.INFO, logger="app.users.service")
+
+    await send_welcome_email_async("alice")
+
+    assert delays == [3]
+    assert "Welcome email sent to alice" in caplog.text
