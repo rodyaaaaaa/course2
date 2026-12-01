@@ -68,11 +68,11 @@ class Settings:
     cache_password: str | None = field(
         default_factory=lambda: os.getenv("CACHE_PASSWORD")
     )
-    celery_broker_db: int = field(
-        default_factory=lambda: int(os.getenv("CELERY_BROKER_DB", "1"))
-    )
-    celery_result_db: int = field(
-        default_factory=lambda: int(os.getenv("CELERY_RESULT_DB", "2"))
+    celery_broker_url: str = field(
+        default_factory=lambda: os.getenv(
+            "CELERY_BROKER_URL",
+            "pyamqp://guest:guest@localhost//",
+        )
     )
     celery_timezone: str = field(
         default_factory=lambda: os.getenv("CELERY_TIMEZONE", "UTC")
@@ -83,8 +83,8 @@ class Settings:
             raise ValueError("SECRET_KEY must contain at least 32 bytes")
         if self.access_token_expire_minutes < 1:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be positive")
-        if min(self.cache_db, self.celery_broker_db, self.celery_result_db) < 0:
-            raise ValueError("Redis database numbers must be non-negative")
+        if self.cache_db < 0:
+            raise ValueError("CACHE_DB must be non-negative")
 
     @property
     def db_url(self) -> str:
@@ -100,14 +100,6 @@ class Settings:
     @property
     def cache_url(self) -> str:
         return self._redis_url(self.cache_db)
-
-    @property
-    def celery_broker_url(self) -> str:
-        return self._redis_url(self.celery_broker_db)
-
-    @property
-    def celery_result_backend_url(self) -> str:
-        return self._redis_url(self.celery_result_db)
 
     def _redis_url(self, database: int) -> str:
         auth = ""

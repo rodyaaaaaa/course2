@@ -27,6 +27,19 @@ services:
       timeout: 3s
       retries: 10
 
+  rabbitmq:
+    image: rabbitmq:management
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    volumes:
+      - ./rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
   api:
     build:
       context: .
@@ -48,6 +61,8 @@ services:
       YANDEX_CLIENT_ID: ${YANDEX_CLIENT_ID:-}
       YANDEX_CLIENT_SECRET: ${YANDEX_CLIENT_SECRET:-}
       YANDEX_REDIRECT_URI: ${YANDEX_REDIRECT_URI:-http://localhost:8000/auth/yandex/callback}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL_DOCKER:-pyamqp://guest:guest@rabbitmq//}
+      CELERY_TIMEZONE: ${CELERY_TIMEZONE:-UTC}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
     ports:
       - "${PORT:-8000}:8000"
@@ -57,6 +72,8 @@ services:
         condition: service_healthy
       cache:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
   worker:
     build:
@@ -64,15 +81,11 @@ services:
       dockerfile: Dockerfile
     command: ["celery", "-A", "celery_app:app", "worker", "--loglevel=info"]
     environment:
-      CACHE_HOST: cache
-      CACHE_PORT: 6379
-      CACHE_DB: 0
-      CELERY_BROKER_DB: ${CELERY_BROKER_DB:-1}
-      CELERY_RESULT_DB: ${CELERY_RESULT_DB:-2}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL_DOCKER:-pyamqp://guest:guest@rabbitmq//}
       CELERY_TIMEZONE: ${CELERY_TIMEZONE:-UTC}
     restart: unless-stopped
     depends_on:
-      cache:
+      rabbitmq:
         condition: service_healthy
 
   flower:
@@ -89,17 +102,13 @@ services:
         "--port=5555",
       ]
     environment:
-      CACHE_HOST: cache
-      CACHE_PORT: 6379
-      CACHE_DB: 0
-      CELERY_BROKER_DB: ${CELERY_BROKER_DB:-1}
-      CELERY_RESULT_DB: ${CELERY_RESULT_DB:-2}
+      CELERY_BROKER_URL: ${CELERY_BROKER_URL_DOCKER:-pyamqp://guest:guest@rabbitmq//}
       CELERY_TIMEZONE: ${CELERY_TIMEZONE:-UTC}
     ports:
       - "127.0.0.1:5555:5555"
     restart: unless-stopped
     depends_on:
-      cache:
+      rabbitmq:
         condition: service_healthy
 
 volumes:

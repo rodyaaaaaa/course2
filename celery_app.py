@@ -5,7 +5,7 @@ from app.settings import settings
 app = Celery(
     "handlers",
     broker=settings.celery_broker_url,
-    backend=settings.celery_result_backend_url,
+    backend="rpc://",
     include=["app.users.tasks"],
 )
 app.conf.update(
