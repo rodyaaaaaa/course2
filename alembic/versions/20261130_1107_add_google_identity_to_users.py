@@ -7,9 +7,9 @@ Create Date: 2026-11-30 11:07:00
 
 from typing import Sequence, Union
 
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 revision: str = "202611301107"
 down_revision: Union[str, None] = "202611301050"
@@ -36,9 +36,7 @@ def downgrade() -> None:
         sa.text('SELECT COUNT(*) FROM "Users" WHERE "password" IS NULL')
     ).scalar_one()
     if google_only_users:
-        raise RuntimeError(
-            "Cannot downgrade while Google-only users have no password"
-        )
+        raise RuntimeError("Cannot downgrade while Google-only users have no password")
 
     op.drop_constraint("uq_Users_google_id", "Users", type_="unique")
     op.drop_constraint("uq_Users_email", "Users", type_="unique")

@@ -53,9 +53,7 @@ class BaseOAuthProvider(ABC):
             "GET",
             self.userinfo_endpoint,
             params=params,
-            headers={
-                "Authorization": f"{self.authorization_scheme} {access_token}"
-            },
+            headers={"Authorization": f"{self.authorization_scheme} {access_token}"},
         )
 
     async def exchange_code(self, code: str) -> str:
@@ -93,9 +91,7 @@ class BaseOAuthProvider(ABC):
 
     def _require_configuration(self) -> None:
         if not self.client_id or not self.client_secret or not self.redirect_uri:
-            raise OAuthConfigurationError(
-                f"{self.provider_name.title()} OAuth is not configured"
-            )
+            raise OAuthConfigurationError(f"{self.provider_name.title()} OAuth is not configured")
 
     def _profile(
         self,
@@ -137,10 +133,7 @@ class GoogleOAuthProvider(BaseOAuthProvider):
 
     async def get_profile(self, access_token: str) -> OAuthProfile:
         payload = await self._get_userinfo(access_token)
-        if (
-            payload.get("verified_email") is not True
-            and payload.get("email_verified") is not True
-        ):
+        if payload.get("verified_email") is not True and payload.get("email_verified") is not True:
             raise OAuthIdentityError("Google account email is not verified")
         return self._profile(
             payload.get("id") or payload.get("sub"),
@@ -166,9 +159,5 @@ class YandexOAuthProvider(BaseOAuthProvider):
         email = payload.get("default_email")
         if not isinstance(email, str) and isinstance(emails, list):
             email = next((value for value in emails if isinstance(value, str)), None)
-        name = (
-            payload.get("real_name")
-            or payload.get("display_name")
-            or payload.get("login")
-        )
+        name = payload.get("real_name") or payload.get("display_name") or payload.get("login")
         return self._profile(payload.get("id"), email, name)

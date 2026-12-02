@@ -20,16 +20,16 @@ from app.users.dependencies import (
     get_user_service,
     get_yandex_oauth_service,
 )
-from app.users.schemas import (
-    TokenResponse,
-    UserCreateSchema,
-    UserLoginSchema,
-)
 from app.users.oauth import OAuthService
 from app.users.oauth_provider import (
     OAuthConfigurationError,
     OAuthIdentityError,
     OAuthProviderError,
+)
+from app.users.schemas import (
+    TokenResponse,
+    UserCreateSchema,
+    UserLoginSchema,
 )
 from app.users.service import (
     IncorrectPassword,
@@ -83,12 +83,7 @@ async def _finish_oauth_login(
 ) -> TokenResponse:
     cookie_name = _oauth_state_cookie(provider)
     cookie_path = f"/auth/{provider}/callback"
-    if (
-        error
-        or not state
-        or not state_cookie
-        or not hmac.compare_digest(state, state_cookie)
-    ):
+    if error or not state or not state_cookie or not hmac.compare_digest(state, state_cookie):
         response.delete_cookie(cookie_name, path=cookie_path)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,

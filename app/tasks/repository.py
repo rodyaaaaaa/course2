@@ -24,10 +24,7 @@ class TaskRepository:
 
     async def update_task_name(self, task_id: int, name: str) -> Tasks | None:
         result = await self.db.execute(
-            update(Tasks)
-            .where(Tasks.id == task_id)
-            .values(name=name)
-            .returning(Tasks)
+            update(Tasks).where(Tasks.id == task_id).values(name=name).returning(Tasks)
         )
         task = result.scalar_one_or_none()
         if task is None:

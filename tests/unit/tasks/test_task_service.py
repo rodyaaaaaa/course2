@@ -8,9 +8,7 @@ async def test_get_tasks_reads_repository_and_populates_cache(
     task_factory,
 ):
     mock_task_cache.get_tasks.return_value = None
-    mock_task_repository.get_tasks.return_value = [
-        task_factory(id=42, name="write tests")
-    ]
+    mock_task_repository.get_tasks.return_value = [task_factory(id=42, name="write tests")]
     service = TaskService(mock_task_repository, mock_task_cache)
 
     tasks = await service.get_tasks()

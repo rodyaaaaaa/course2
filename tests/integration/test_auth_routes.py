@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlparse
 from uuid import UUID
 
-import app.users.oauth_providers as oauth_providers
 import pytest
 from fastapi import Depends
 from fastapi.testclient import TestClient
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
 
+import app.users.oauth_providers as oauth_providers
 from app.dependencies.health import get_health_service
 from app.main import app
 from app.models import Base
@@ -81,12 +81,8 @@ def api_client(tmp_path, monkeypatch):
 
     app.dependency_overrides[get_db_session] = override_db_session
     app.dependency_overrides[get_tasks_service] = EmptyTaskService
-    app.dependency_overrides[get_google_oauth_service] = (
-        override_google_oauth_service
-    )
-    app.dependency_overrides[get_yandex_oauth_service] = (
-        override_yandex_oauth_service
-    )
+    app.dependency_overrides[get_google_oauth_service] = override_google_oauth_service
+    app.dependency_overrides[get_yandex_oauth_service] = override_yandex_oauth_service
     try:
         with TestClient(app) as client:
             client.kafka_producer = producer
@@ -231,9 +227,7 @@ def test_google_login_redirects_with_state_cookie(api_client):
     query = parse_qs(redirect.query)
     assert redirect.netloc == "accounts.google.com"
     assert query["client_id"] == ["google-client"]
-    assert query["redirect_uri"] == [
-        "http://localhost:8000/auth/google/callback"
-    ]
+    assert query["redirect_uri"] == ["http://localhost:8000/auth/google/callback"]
     assert query["scope"] == ["openid email profile"]
     assert response.cookies.get("google_oauth_state") == query["state"][0]
 
@@ -246,9 +240,7 @@ def test_yandex_login_uses_requested_id_and_email_scopes(api_client):
     query = parse_qs(redirect.query)
     assert redirect.netloc == "oauth.yandex.com"
     assert query["client_id"] == ["yandex-client"]
-    assert query["redirect_uri"] == [
-        "http://localhost:8000/auth/yandex/callback"
-    ]
+    assert query["redirect_uri"] == ["http://localhost:8000/auth/yandex/callback"]
     assert query["scope"] == ["login:info,login:email"]
     assert response.cookies.get("yandex_oauth_state") == query["state"][0]
 

@@ -15,15 +15,10 @@ class TaskCache:
         cached_tasks = await self.redis.get(self._tasks_key)
         if cached_tasks is None:
             return None
-        return [
-            TaskSchema.model_validate(task)
-            for task in json.loads(cached_tasks)
-        ]
+        return [TaskSchema.model_validate(task) for task in json.loads(cached_tasks)]
 
     async def set_tasks(self, tasks: list[TaskSchema]) -> None:
-        serialized_tasks = json.dumps(
-            [task.model_dump(mode="json") for task in tasks]
-        )
+        serialized_tasks = json.dumps([task.model_dump(mode="json") for task in tasks])
         await self.redis.set(self._tasks_key, serialized_tasks)
 
     async def clear_tasks(self) -> None:

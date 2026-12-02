@@ -14,8 +14,7 @@ load_dotenv()
 
 async def send_email(email_body: dict[str, Any]) -> None:
     print(
-        f"Sending email to {email_body['user_email']} "
-        f"with subject {email_body['subject']}",
+        f"Sending email to {email_body['user_email']} " f"with subject {email_body['subject']}",
         flush=True,
     )
     if "error" in email_body["subject"].lower():

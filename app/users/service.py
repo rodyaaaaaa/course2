@@ -78,10 +78,7 @@ class UserService:
     ) -> User:
         if await self.user_repository.get_user_by_username(username) is not None:
             raise UserAlreadyExists
-        if (
-            email is not None
-            and await self.user_repository.get_user_by_email(email) is not None
-        ):
+        if email is not None and await self.user_repository.get_user_by_email(email) is not None:
             raise UserAlreadyExists
 
         password_hash = await to_thread(_hash_password, password)

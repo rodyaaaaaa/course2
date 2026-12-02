@@ -13,10 +13,7 @@ class TaskService:
         if cached_tasks is not None:
             return cached_tasks
 
-        tasks = [
-            TaskSchema.model_validate(task)
-            for task in await self.task_repository.get_tasks()
-        ]
+        tasks = [TaskSchema.model_validate(task) for task in await self.task_repository.get_tasks()]
         await self.task_cache.set_tasks(tasks)
         return tasks
 

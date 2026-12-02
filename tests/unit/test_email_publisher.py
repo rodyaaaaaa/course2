@@ -24,6 +24,4 @@ async def test_publish_sends_keyed_json_with_correlation_id():
     assert topic == "email.send"
     assert json.loads(kwargs["value"]) == email_body.model_dump()
     assert kwargs["key"] == b"alice@example.com"
-    assert kwargs["headers"] == [
-        ("correlation_id", correlation_id.encode("utf-8"))
-    ]
+    assert kwargs["headers"] == [("correlation_id", correlation_id.encode("utf-8"))]

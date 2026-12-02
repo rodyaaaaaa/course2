@@ -7,19 +7,14 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.models.base import Base
 from app.settings import settings
-from app.tasks.models import Categories, Tasks
 from app.users.email_publisher import EmailPublisher
-from app.users.models import User
 from app.users.oauth_providers import GoogleOAuthProvider
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
 async def engine():
     database_url = make_url(settings.test_database_url)
-    if (
-        database_url.drivername != "postgresql+asyncpg"
-        or database_url.database != "test_db"
-    ):
+    if database_url.drivername != "postgresql+asyncpg" or database_url.database != "test_db":
         raise RuntimeError(
             "Integration tests require a PostgreSQL database named 'test_db'; "
             "refusing to connect."

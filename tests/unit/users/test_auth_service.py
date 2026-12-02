@@ -22,8 +22,6 @@ async def test_oauth_service_authenticates_and_delegates_user_login(
     result = await service.login_with_code("authorization-code")
 
     assert result is user
-    mock_oauth_provider.exchange_code.assert_awaited_once_with(
-        "authorization-code"
-    )
+    mock_oauth_provider.exchange_code.assert_awaited_once_with("authorization-code")
     mock_oauth_provider.get_profile.assert_awaited_once_with("provider-token")
     mock_user_service.login_with_oauth.assert_awaited_once_with(profile)
