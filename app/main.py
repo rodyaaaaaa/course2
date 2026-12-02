@@ -1,6 +1,7 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
+import sentry_sdk
 from aiokafka import AIOKafkaProducer
 from fastapi import FastAPI
 
@@ -13,6 +14,12 @@ from app.users.email_publisher import EmailPublisher
 from app.users.router import router as auth_router
 from infrastructure.cache import get_redis_connection
 from infrastructure.database import engine
+
+if settings.sentry_dsn:
+    sentry_sdk.init(
+        dsn=settings.sentry_dsn,
+        traces_sample_rate=settings.sentry_traces_sample_rate,
+    )
 
 
 @asynccontextmanager

@@ -9,7 +9,7 @@ class FakeMessage:
     def __init__(self, body, correlation_id):
         self.value = json.dumps(body).encode("utf-8")
         self.key = b"alice@example.com"
-        self.headers = [("correlation_id", correlation_id.encode("utf-8"))]
+        self.headers = (("correlation_id", correlation_id.encode("utf-8")),)
 
 
 @pytest.mark.parametrize(
@@ -48,5 +48,5 @@ async def test_consumer_publishes_result_then_commits_offset(
     assert result["status"] == expected_status
     assert result["correlation_id"] == "correlation-123"
     assert producer.kwargs["key"] == message.key
-    assert producer.kwargs["headers"] == message.headers
+    assert producer.kwargs["headers"] == list(message.headers)
     assert events == ["publish", "commit"]

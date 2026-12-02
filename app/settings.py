@@ -56,6 +56,10 @@ class Settings:
             "localhost:29092",
         )
     )
+    sentry_dsn: str | None = field(default_factory=lambda: os.getenv("SENTRY_DSN") or None)
+    sentry_traces_sample_rate: float = field(
+        default_factory=lambda: float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))
+    )
 
     def __post_init__(self) -> None:
         if len(self.secret_key.encode("utf-8")) < 32:
@@ -64,6 +68,8 @@ class Settings:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be positive")
         if self.cache_db < 0:
             raise ValueError("CACHE_DB must be non-negative")
+        if not 0 <= self.sentry_traces_sample_rate <= 1:
+            raise ValueError("SENTRY_TRACES_SAMPLE_RATE must be between 0 and 1")
 
     @property
     def db_url(self) -> str:

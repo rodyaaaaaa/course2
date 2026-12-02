@@ -46,7 +46,7 @@ async def process_message(
         "email.result",
         value=json.dumps(result).encode("utf-8"),
         key=message.key,
-        headers=message.headers,
+        headers=list(message.headers or []),
     )
     await consumer.commit()
 

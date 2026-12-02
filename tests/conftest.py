@@ -1,8 +1,12 @@
+import os
+
 import pytest
 
-from app.settings import settings as app_settings
+os.environ["SENTRY_DSN"] = ""
 
 
 @pytest.fixture
 def settings():
+    from app.settings import settings as app_settings
+
     return app_settings

@@ -85,6 +85,8 @@ services:
       YANDEX_REDIRECT_URI: ${YANDEX_REDIRECT_URI:-http://localhost:8000/auth/yandex/callback}
       KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS_DOCKER:-kafka:9092}
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-4}
+      SENTRY_DSN: ${SENTRY_DSN:-}
+      SENTRY_TRACES_SAMPLE_RATE: ${SENTRY_TRACES_SAMPLE_RATE:-0.1}
     ports:
       - "${PORT:-8000}:8000"
     restart: unless-stopped
