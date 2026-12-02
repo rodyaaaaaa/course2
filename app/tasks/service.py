@@ -1,19 +1,18 @@
-from app.tasks.cache import TaskCache
-from app.tasks.repository import TaskRepository
-from app.tasks.schemas import TaskSchema
+from app.tasks.domain import Task
+from app.tasks.ports import TaskCachePort, TaskRepositoryPort
 
 
 class TaskService:
-    def __init__(self, task_repository: TaskRepository, task_cache: TaskCache):
+    def __init__(self, task_repository: TaskRepositoryPort, task_cache: TaskCachePort):
         self.task_repository = task_repository
         self.task_cache = task_cache
 
-    async def get_tasks(self) -> list[TaskSchema]:
+    async def get_tasks(self) -> list[Task]:
         cached_tasks = await self.task_cache.get_tasks()
         if cached_tasks is not None:
             return cached_tasks
 
-        tasks = [TaskSchema.model_validate(task) for task in await self.task_repository.get_tasks()]
+        tasks = await self.task_repository.get_tasks()
         await self.task_cache.set_tasks(tasks)
         return tasks
 
@@ -21,21 +20,21 @@ class TaskService:
         self,
         name: str,
         category_id: int | None,
-    ) -> TaskSchema:
+    ) -> Task:
         task = await self.task_repository.create_task(name, category_id)
         await self.task_cache.clear_tasks()
-        return TaskSchema.model_validate(task)
+        return task
 
     async def update_task_name(
         self,
         task_id: int,
         name: str,
-    ) -> TaskSchema | None:
+    ) -> Task | None:
         task = await self.task_repository.update_task_name(task_id, name)
         if task is None:
             return None
         await self.task_cache.clear_tasks()
-        return TaskSchema.model_validate(task)
+        return task
 
     async def delete_task(self, task_id: int) -> bool:
         deleted = await self.task_repository.delete_task(task_id)

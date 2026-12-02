@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.models.base import Base
 from app.settings import settings
-from app.users.email_publisher import EmailPublisher
 from app.users.oauth_providers import GoogleOAuthProvider
+from app.users.ports import EmailPublisherPort
 
 
 @pytest_asyncio.fixture(scope="session", loop_scope="session")
@@ -81,6 +81,6 @@ def mock_google_provider(monkeypatch):
 
 @pytest.fixture
 def mock_email_publisher():
-    publisher = AsyncMock(spec=EmailPublisher)
+    publisher = AsyncMock(spec=EmailPublisherPort)
     publisher.publish.return_value = "test-correlation-id"
     return publisher

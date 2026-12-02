@@ -7,6 +7,8 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 from app.models.base import Base
 from app.settings import settings
+from app.tasks.models import Categories, Tasks  # noqa: F401
+from app.users.models import User  # noqa: F401
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.db_url.replace("%", "%%"))

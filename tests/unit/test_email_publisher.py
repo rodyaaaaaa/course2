@@ -15,7 +15,11 @@ async def test_publish_sends_keyed_json_with_correlation_id():
         message="Hello",
     )
 
-    correlation_id = await publisher.publish(email_body)
+    correlation_id = await publisher.publish(
+        subject=email_body.subject,
+        user_email=email_body.user_email,
+        message=email_body.message,
+    )
 
     UUID(correlation_id)
     producer.send_and_wait.assert_awaited_once()

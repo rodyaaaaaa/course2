@@ -5,8 +5,8 @@ from sqlalchemy.pool import StaticPool
 
 from app.models import Base
 from app.tasks.cache import TaskCache
+from app.tasks.domain import Task
 from app.tasks.repository import TaskRepository
-from app.tasks.schemas import TaskSchema
 from app.tasks.service import TaskService
 
 
@@ -61,7 +61,7 @@ class MemoryRedis:
 async def test_task_cache_awaits_async_redis_operations():
     redis = MemoryRedis()
     cache = TaskCache(redis)
-    tasks = [TaskSchema(id=1, name="first", category_id=None)]
+    tasks = [Task(id=1, name="first", category_id=None)]
 
     assert await cache.get_tasks() is None
     await cache.set_tasks(tasks)

@@ -1,4 +1,4 @@
-from app.tasks.schemas import TaskSchema
+from app.tasks.domain import Task
 from app.tasks.service import TaskService
 
 
@@ -13,7 +13,7 @@ async def test_get_tasks_reads_repository_and_populates_cache(
 
     tasks = await service.get_tasks()
 
-    assert tasks == [TaskSchema(id=42, name="write tests", category_id=None)]
+    assert tasks == [Task(id=42, name="write tests", category_id=None)]
     mock_task_repository.get_tasks.assert_awaited_once()
     mock_task_cache.set_tasks.assert_awaited_once_with(tasks)
 
@@ -22,7 +22,7 @@ async def test_get_tasks_returns_cached_tasks_without_repository_call(
     mock_task_repository,
     mock_task_cache,
 ):
-    cached_tasks = [TaskSchema(id=42, name="cached task")]
+    cached_tasks = [Task(id=42, name="cached task", category_id=None)]
     mock_task_cache.get_tasks.return_value = cached_tasks
     service = TaskService(mock_task_repository, mock_task_cache)
 

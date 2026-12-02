@@ -20,6 +20,12 @@ from app.users.dependencies import (
     get_user_service,
     get_yandex_oauth_service,
 )
+from app.users.domain import (
+    IncorrectPassword,
+    OAuthAccountConflict,
+    UserAlreadyExists,
+    UserNotFound,
+)
 from app.users.oauth import OAuthService
 from app.users.oauth_provider import (
     OAuthConfigurationError,
@@ -32,10 +38,6 @@ from app.users.schemas import (
     UserLoginSchema,
 )
 from app.users.service import (
-    IncorrectPassword,
-    OAuthAccountConflict,
-    UserAlreadyExists,
-    UserNotFound,
     UserService,
 )
 

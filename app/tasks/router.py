@@ -18,7 +18,7 @@ router = APIRouter(
 async def get_tasks(
     task_service: Annotated[TaskService, Depends(get_tasks_service)],
 ) -> list[TaskSchema]:
-    return await task_service.get_tasks()
+    return [TaskSchema.model_validate(task) for task in await task_service.get_tasks()]
 
 
 @router.post("/")
@@ -26,10 +26,11 @@ async def create_task(
     task_schema: TaskSchema,
     task_service: Annotated[TaskService, Depends(get_tasks_service)],
 ) -> TaskSchema:
-    return await task_service.create_task(
+    task = await task_service.create_task(
         task_schema.name,
         task_schema.category_id,
     )
+    return TaskSchema.model_validate(task)
 
 
 @router.patch("/{task_id}")
@@ -44,7 +45,7 @@ async def update_task(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Task not found",
         )
-    return task
+    return TaskSchema.model_validate(task)
 
 
 @router.delete("/{task_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -1,6 +1,7 @@
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.tasks.domain import Task
 from app.tasks.models import Tasks
 
 
@@ -8,21 +9,22 @@ class TaskRepository:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def get_tasks(self) -> list[Tasks]:
+    async def get_tasks(self) -> list[Task]:
         result = await self.db.scalars(select(Tasks))
-        return list(result.all())
+        return [self._to_entity(task) for task in result.all()]
 
-    async def get_task(self, task_id: int) -> Tasks | None:
-        return await self.db.scalar(select(Tasks).where(Tasks.id == task_id))
+    async def get_task(self, task_id: int) -> Task | None:
+        task = await self.db.scalar(select(Tasks).where(Tasks.id == task_id))
+        return self._to_entity(task) if task is not None else None
 
-    async def create_task(self, name: str, category_id: int | None) -> Tasks:
+    async def create_task(self, name: str, category_id: int | None) -> Task:
         task = Tasks(name=name, category_id=category_id)
         self.db.add(task)
         await self.db.commit()
         await self.db.refresh(task)
-        return task
+        return self._to_entity(task)
 
-    async def update_task_name(self, task_id: int, name: str) -> Tasks | None:
+    async def update_task_name(self, task_id: int, name: str) -> Task | None:
         result = await self.db.execute(
             update(Tasks).where(Tasks.id == task_id).values(name=name).returning(Tasks)
         )
@@ -39,3 +41,11 @@ class TaskRepository:
             return False
         await self.db.commit()
         return True
+
+    @staticmethod
+    def _to_entity(task: Tasks) -> Task:
+        return Task(
+            id=task.id,
+            name=task.name,
+            category_id=task.category_id,
+        )

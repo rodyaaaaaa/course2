@@ -1,9 +1,11 @@
 import pytest
 
-from app.users.service import (
+from app.users.domain import (
     IncorrectPassword,
     UserAlreadyExists,
     UserNotFound,
+)
+from app.users.service import (
     UserService,
 )
 
@@ -23,7 +25,7 @@ async def test_create_user_persists_a_password_hash(
 
     assert result is user
     mock_email_publisher.publish.assert_awaited_once()
-    assert mock_email_publisher.publish.await_args.args[0].user_email == "alice@example.com"
+    assert mock_email_publisher.publish.await_args.kwargs["user_email"] == "alice@example.com"
     saved_password = mock_user_repository.create_user.await_args.args[1]
     assert saved_password.startswith("scrypt$")
     assert saved_password != "secret"
