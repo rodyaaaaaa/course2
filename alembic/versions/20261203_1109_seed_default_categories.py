@@ -23,14 +23,10 @@ def upgrade() -> None:
         )
 
     if op.get_bind().dialect.name == "postgresql":
-        op.execute(
-            sa.text(
-                """SELECT setval(
+        op.execute(sa.text("""SELECT setval(
                     pg_get_serial_sequence('"Categories"', 'id'),
                     (SELECT MAX(id) FROM "Categories")
-                )"""
-            )
-        )
+                )"""))
 
 
 def downgrade() -> None:
