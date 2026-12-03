@@ -1,7 +1,6 @@
 from dataclasses import dataclass
 from typing import Literal, Protocol
 
-
 OAuthProviderName = Literal["google", "yandex"]
 
 

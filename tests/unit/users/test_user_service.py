@@ -1,9 +1,11 @@
 import pytest
 
-from app.users.service import (
+from app.users.domain import (
     IncorrectPassword,
     UserAlreadyExists,
     UserNotFound,
+)
+from app.users.service import (
     UserService,
 )
 
@@ -23,10 +25,7 @@ async def test_create_user_persists_a_password_hash(
 
     assert result is user
     mock_email_publisher.publish.assert_awaited_once()
-    assert (
-        mock_email_publisher.publish.await_args.args[0].user_email
-        == "alice@example.com"
-    )
+    assert mock_email_publisher.publish.await_args.kwargs["user_email"] == "alice@example.com"
     saved_password = mock_user_repository.create_user.await_args.args[1]
     assert saved_password.startswith("scrypt$")
     assert saved_password != "secret"
@@ -37,9 +36,7 @@ async def test_create_user_rejects_existing_username(
     mock_email_publisher,
     user_factory,
 ):
-    mock_user_repository.get_user_by_username.return_value = user_factory(
-        username="alice"
-    )
+    mock_user_repository.get_user_by_username.return_value = user_factory(username="alice")
 
     with pytest.raises(UserAlreadyExists):
         await UserService(mock_user_repository, mock_email_publisher).create_user(
@@ -56,9 +53,7 @@ async def test_create_user_rejects_existing_email(
     user_factory,
 ):
     mock_user_repository.get_user_by_username.return_value = None
-    mock_user_repository.get_user_by_email.return_value = user_factory(
-        email="alice@example.com"
-    )
+    mock_user_repository.get_user_by_email.return_value = user_factory(email="alice@example.com")
 
     with pytest.raises(UserAlreadyExists):
         await UserService(mock_user_repository, mock_email_publisher).create_user(
@@ -94,12 +89,10 @@ async def test_login_accepts_correct_password_and_rejects_wrong_password(
 ):
     service = UserService(mock_user_repository, mock_email_publisher)
     mock_user_repository.get_user_by_username.return_value = None
-    mock_user_repository.create_user.side_effect = (
-        lambda username, password, email: user_factory(
-            username=username,
-            password=password,
-            email=email,
-        )
+    mock_user_repository.create_user.side_effect = lambda username, password, email: user_factory(
+        username=username,
+        password=password,
+        email=email,
     )
     user = await service.create_user("alice", "secret")
     mock_user_repository.get_user_by_username.return_value = user

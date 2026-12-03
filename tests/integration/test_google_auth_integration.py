@@ -28,9 +28,7 @@ async def test_google_auth_creates_new_user(
     assert stored_user.google_id == "google-user-id"
     assert stored_user.password is None
     mock_google_provider.exchange_code.assert_awaited_once_with("fake-code")
-    mock_google_provider._get_userinfo.assert_awaited_once_with(
-        "mock-provider-token"
-    )
+    mock_google_provider._get_userinfo.assert_awaited_once_with("mock-provider-token")
 
 
 async def test_google_auth_logs_in_existing_user_without_duplicate(

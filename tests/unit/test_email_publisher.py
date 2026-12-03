@@ -15,7 +15,11 @@ async def test_publish_sends_keyed_json_with_correlation_id():
         message="Hello",
     )
 
-    correlation_id = await publisher.publish(email_body)
+    correlation_id = await publisher.publish(
+        subject=email_body.subject,
+        user_email=email_body.user_email,
+        message=email_body.message,
+    )
 
     UUID(correlation_id)
     producer.send_and_wait.assert_awaited_once()
@@ -24,6 +28,4 @@ async def test_publish_sends_keyed_json_with_correlation_id():
     assert topic == "email.send"
     assert json.loads(kwargs["value"]) == email_body.model_dump()
     assert kwargs["key"] == b"alice@example.com"
-    assert kwargs["headers"] == [
-        ("correlation_id", correlation_id.encode("utf-8"))
-    ]
+    assert kwargs["headers"] == [("correlation_id", correlation_id.encode("utf-8"))]

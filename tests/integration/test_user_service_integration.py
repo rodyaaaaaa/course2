@@ -1,21 +1,21 @@
-import pytest
 import jwt
+import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import StaticPool
 
-from app.users.dependencies import create_access_token, decode_access_token
 from app.models import Base
-from app.users.oauth_provider import OAuthProfile
-from app.users.repository import UserRepository
-from app.users.service import (
+from app.settings import settings
+from app.users.dependencies import create_access_token, decode_access_token
+from app.users.domain import (
     IncorrectPassword,
     OAuthAccountConflict,
     UserAlreadyExists,
     UserNotFound,
-    UserService,
 )
-from app.settings import settings
+from app.users.oauth_provider import OAuthProfile
+from app.users.repository import UserRepository
+from app.users.service import UserService
 
 
 @pytest_asyncio.fixture
@@ -98,9 +98,7 @@ async def test_google_login_creates_and_reuses_google_user(user_service):
 
 @pytest.mark.asyncio
 async def test_google_login_links_existing_email_and_rejects_conflict(user_service):
-    user = await user_service.create_user("alice", "secret")
-    user.email = "alice@example.com"
-    await user_service.user_repository.db.commit()
+    user = await user_service.create_user("alice", "secret", "alice@example.com")
 
     profile = OAuthProfile(
         provider="google",

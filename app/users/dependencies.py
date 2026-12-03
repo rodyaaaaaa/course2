@@ -7,13 +7,13 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.dependencies.email import get_email_publisher
-from app.users.email_publisher import EmailPublisher
-from app.users.models import User
+from app.settings import settings
+from app.users.domain import User
 from app.users.oauth import OAuthService
 from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
+from app.users.ports import EmailPublisherPort
 from app.users.repository import UserRepository
 from app.users.service import UserService
-from app.settings import settings
 from infrastructure.database import get_db_session
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -31,7 +31,7 @@ def get_user_service(
         Depends(get_user_repository),
     ],
     email_publisher: Annotated[
-        EmailPublisher,
+        EmailPublisherPort,
         Depends(get_email_publisher),
     ],
 ) -> UserService:

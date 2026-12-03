@@ -3,29 +3,15 @@ import hmac
 import secrets
 from asyncio import to_thread
 
-from sqlalchemy.exc import IntegrityError
-
-from app.schemas.email import EmailBody
-from app.users.email_publisher import EmailPublisher
-from app.users.models import User
+from app.users.domain import (
+    IncorrectPassword,
+    OAuthAccountConflict,
+    User,
+    UserAlreadyExists,
+    UserNotFound,
+)
 from app.users.oauth_provider import OAuthProfile
-from app.users.repository import UserRepository
-
-
-class UserAlreadyExists(Exception):
-    pass
-
-
-class UserNotFound(Exception):
-    pass
-
-
-class IncorrectPassword(Exception):
-    pass
-
-
-class OAuthAccountConflict(Exception):
-    pass
+from app.users.ports import EmailPublisherPort, UserRepositoryPort
 
 
 def _hash_password(password: str) -> str:
@@ -61,8 +47,8 @@ def _verify_password(password: str, stored_password: str | None) -> bool:
 class UserService:
     def __init__(
         self,
-        user_repository: UserRepository,
-        email_publisher: EmailPublisher,
+        user_repository: UserRepositoryPort,
+        email_publisher: EmailPublisherPort,
     ):
         self.user_repository = user_repository
         self.email_publisher = email_publisher
@@ -78,28 +64,20 @@ class UserService:
     ) -> User:
         if await self.user_repository.get_user_by_username(username) is not None:
             raise UserAlreadyExists
-        if (
-            email is not None
-            and await self.user_repository.get_user_by_email(email) is not None
-        ):
+        if email is not None and await self.user_repository.get_user_by_email(email) is not None:
             raise UserAlreadyExists
 
         password_hash = await to_thread(_hash_password, password)
-        try:
-            user = await self.user_repository.create_user(
-                username,
-                password_hash,
-                email,
-            )
-        except IntegrityError as exc:
-            raise UserAlreadyExists from exc
+        user = await self.user_repository.create_user(
+            username,
+            password_hash,
+            email,
+        )
         if user.email is not None:
             await self.email_publisher.publish(
-                EmailBody(
-                    subject="Welcome",
-                    user_email=user.email,
-                    message=f"Welcome, {user.username}!",
-                )
+                subject="Welcome",
+                user_email=user.email,
+                message=f"Welcome, {user.username}!",
             )
         return user
 
@@ -123,15 +101,12 @@ class UserService:
         if user is not None:
             if getattr(user, f"{profile.provider}_id") is not None:
                 raise OAuthAccountConflict
-            try:
-                return await self.user_repository.link_oauth_account(
-                    user,
-                    profile.provider,
-                    profile.provider_id,
-                    profile.name,
-                )
-            except IntegrityError as exc:
-                raise OAuthAccountConflict from exc
+            return await self.user_repository.link_oauth_account(
+                user,
+                profile.provider,
+                profile.provider_id,
+                profile.name,
+            )
 
         username = profile.email.partition("@")[0][:255]
         if await self.user_repository.get_user_by_username(username) is not None:
@@ -140,13 +115,10 @@ class UserService:
             ).hexdigest()[:16]
             username = f"{username[:238]}-{suffix}"
 
-        try:
-            return await self.user_repository.create_oauth_user(
-                username=username,
-                email=profile.email,
-                provider=profile.provider,
-                provider_id=profile.provider_id,
-                display_name=profile.name,
-            )
-        except IntegrityError as exc:
-            raise OAuthAccountConflict from exc
+        return await self.user_repository.create_oauth_user(
+            username=username,
+            email=profile.email,
+            provider=profile.provider,
+            provider_id=profile.provider_id,
+            display_name=profile.name,
+        )

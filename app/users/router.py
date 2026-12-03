@@ -1,6 +1,7 @@
 import hmac
 import secrets
 from typing import Annotated
+from urllib.parse import urlparse
 
 from fastapi import (
     APIRouter,
@@ -9,6 +10,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Request,
     Response,
     status,
 )
@@ -20,10 +22,11 @@ from app.users.dependencies import (
     get_user_service,
     get_yandex_oauth_service,
 )
-from app.users.schemas import (
-    TokenResponse,
-    UserCreateSchema,
-    UserLoginSchema,
+from app.users.domain import (
+    IncorrectPassword,
+    OAuthAccountConflict,
+    UserAlreadyExists,
+    UserNotFound,
 )
 from app.users.oauth import OAuthService
 from app.users.oauth_provider import (
@@ -31,11 +34,12 @@ from app.users.oauth_provider import (
     OAuthIdentityError,
     OAuthProviderError,
 )
+from app.users.schemas import (
+    TokenResponse,
+    UserCreateSchema,
+    UserLoginSchema,
+)
 from app.users.service import (
-    IncorrectPassword,
-    OAuthAccountConflict,
-    UserAlreadyExists,
-    UserNotFound,
     UserService,
 )
 
@@ -47,9 +51,23 @@ def _oauth_state_cookie(provider: str) -> str:
 
 
 def _start_oauth_login(
+    request: Request,
     oauth_service: OAuthService,
     provider: str,
 ) -> RedirectResponse:
+    request_host = request.url.hostname
+    callback_host = urlparse(oauth_service.redirect_uri).hostname
+    local_hosts = {"localhost", "127.0.0.1"}
+    if (
+        request_host in local_hosts
+        and callback_host in local_hosts
+        and request_host != callback_host
+    ):
+        netloc = callback_host
+        if request.url.port is not None:
+            netloc = f"{netloc}:{request.url.port}"
+        return RedirectResponse(str(request.url.replace(netloc=netloc)))
+
     state = secrets.token_urlsafe(32)
     try:
         authorization_url = oauth_service.get_authorization_url(state)
@@ -83,12 +101,7 @@ async def _finish_oauth_login(
 ) -> TokenResponse:
     cookie_name = _oauth_state_cookie(provider)
     cookie_path = f"/auth/{provider}/callback"
-    if (
-        error
-        or not state
-        or not state_cookie
-        or not hmac.compare_digest(state, state_cookie)
-    ):
+    if error or not state or not state_cookie or not hmac.compare_digest(state, state_cookie):
         response.delete_cookie(cookie_name, path=cookie_path)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -159,12 +172,13 @@ async def register_user(
 
 @router.get("/google/login")
 def google_login(
+    request: Request,
     oauth_service: Annotated[
         OAuthService,
         Depends(get_google_oauth_service),
     ],
 ) -> RedirectResponse:
-    return _start_oauth_login(oauth_service, "google")
+    return _start_oauth_login(request, oauth_service, "google")
 
 
 @router.get("/google/callback", response_model=TokenResponse)
@@ -195,12 +209,13 @@ async def google_callback(
 
 @router.get("/yandex/login")
 def yandex_login(
+    request: Request,
     oauth_service: Annotated[
         OAuthService,
         Depends(get_yandex_oauth_service),
     ],
 ) -> RedirectResponse:
-    return _start_oauth_login(oauth_service, "yandex")
+    return _start_oauth_login(request, oauth_service, "yandex")
 
 
 @router.get("/yandex/callback", response_model=TokenResponse)

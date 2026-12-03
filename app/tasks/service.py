@@ -1,47 +1,54 @@
-from app.tasks.cache import TaskCache
-from app.tasks.repository import TaskRepository
-from app.tasks.schemas import TaskSchema
+from app.tasks.domain import Task
+from app.tasks.ports import TaskCachePort, TaskRepositoryPort
 
 
 class TaskService:
-    def __init__(self, task_repository: TaskRepository, task_cache: TaskCache):
+    def __init__(self, task_repository: TaskRepositoryPort, task_cache: TaskCachePort):
         self.task_repository = task_repository
         self.task_cache = task_cache
 
-    async def get_tasks(self) -> list[TaskSchema]:
-        cached_tasks = await self.task_cache.get_tasks()
+    async def get_tasks(self, user_id: int) -> list[Task]:
+        cached_tasks = await self.task_cache.get_tasks(user_id)
         if cached_tasks is not None:
             return cached_tasks
 
-        tasks = [
-            TaskSchema.model_validate(task)
-            for task in await self.task_repository.get_tasks()
-        ]
-        await self.task_cache.set_tasks(tasks)
+        tasks = await self.task_repository.get_tasks(user_id)
+        await self.task_cache.set_tasks(user_id, tasks)
         return tasks
+
+    async def get_task(self, user_id: int, task_id: int) -> Task | None:
+        return await self.task_repository.get_task(user_id, task_id)
 
     async def create_task(
         self,
+        user_id: int,
         name: str,
         category_id: int | None,
-    ) -> TaskSchema:
-        task = await self.task_repository.create_task(name, category_id)
-        await self.task_cache.clear_tasks()
-        return TaskSchema.model_validate(task)
+        assignee: str,
+    ) -> Task:
+        task = await self.task_repository.create_task(
+            user_id,
+            name,
+            category_id,
+            assignee,
+        )
+        await self.task_cache.clear_tasks(user_id)
+        return task
 
-    async def update_task_name(
+    async def update_task(
         self,
+        user_id: int,
         task_id: int,
-        name: str,
-    ) -> TaskSchema | None:
-        task = await self.task_repository.update_task_name(task_id, name)
+        changes: dict[str, str | int | None],
+    ) -> Task | None:
+        task = await self.task_repository.update_task(user_id, task_id, changes)
         if task is None:
             return None
-        await self.task_cache.clear_tasks()
-        return TaskSchema.model_validate(task)
+        await self.task_cache.clear_tasks(user_id)
+        return task
 
-    async def delete_task(self, task_id: int) -> bool:
-        deleted = await self.task_repository.delete_task(task_id)
+    async def delete_task(self, user_id: int, task_id: int) -> bool:
+        deleted = await self.task_repository.delete_task(user_id, task_id)
         if deleted:
-            await self.task_cache.clear_tasks()
+            await self.task_cache.clear_tasks(user_id)
         return deleted

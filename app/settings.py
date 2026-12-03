@@ -19,24 +19,16 @@ class Settings:
     access_token_expire_minutes: int = field(
         default_factory=lambda: int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "30"))
     )
-    google_client_id: str = field(
-        default_factory=lambda: os.getenv("GOOGLE_CLIENT_ID", "")
-    )
-    google_client_secret: str = field(
-        default_factory=lambda: os.getenv("GOOGLE_CLIENT_SECRET", "")
-    )
+    google_client_id: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_ID", ""))
+    google_client_secret: str = field(default_factory=lambda: os.getenv("GOOGLE_CLIENT_SECRET", ""))
     google_redirect_uri: str = field(
         default_factory=lambda: os.getenv(
             "GOOGLE_REDIRECT_URI",
             "http://localhost:8000/auth/google/callback",
         )
     )
-    yandex_client_id: str = field(
-        default_factory=lambda: os.getenv("YANDEX_CLIENT_ID", "")
-    )
-    yandex_client_secret: str = field(
-        default_factory=lambda: os.getenv("YANDEX_CLIENT_SECRET", "")
-    )
+    yandex_client_id: str = field(default_factory=lambda: os.getenv("YANDEX_CLIENT_ID", ""))
+    yandex_client_secret: str = field(default_factory=lambda: os.getenv("YANDEX_CLIENT_SECRET", ""))
     yandex_redirect_uri: str = field(
         default_factory=lambda: os.getenv(
             "YANDEX_REDIRECT_URI",
@@ -44,13 +36,9 @@ class Settings:
         )
     )
     db_user: str = field(default_factory=lambda: os.getenv("DB_USER", "postgres"))
-    db_password: str = field(
-        default_factory=lambda: os.getenv("DB_PASSWORD", "password")
-    )
+    db_password: str = field(default_factory=lambda: os.getenv("DB_PASSWORD", "password"))
     db_host: str = field(default_factory=lambda: os.getenv("DB_HOST", "localhost"))
-    db_port: int = field(
-        default_factory=lambda: int(os.getenv("DB_PORT", "5432"))
-    )
+    db_port: int = field(default_factory=lambda: int(os.getenv("DB_PORT", "5432")))
     db_name: str = field(default_factory=lambda: os.getenv("DB_NAME", "pomodoro"))
     test_database_url: str = field(
         default_factory=lambda: os.getenv(
@@ -58,21 +46,22 @@ class Settings:
             "postgresql+asyncpg://test:test@localhost:5433/test_db",
         )
     )
-    cache_host: str = field(
-        default_factory=lambda: os.getenv("CACHE_HOST", "localhost")
-    )
-    cache_port: int = field(
-        default_factory=lambda: int(os.getenv("CACHE_PORT", "6379"))
-    )
+    cache_host: str = field(default_factory=lambda: os.getenv("CACHE_HOST", "localhost"))
+    cache_port: int = field(default_factory=lambda: int(os.getenv("CACHE_PORT", "6379")))
     cache_db: int = field(default_factory=lambda: int(os.getenv("CACHE_DB", "0")))
-    cache_password: str | None = field(
-        default_factory=lambda: os.getenv("CACHE_PASSWORD")
-    )
+    cache_password: str | None = field(default_factory=lambda: os.getenv("CACHE_PASSWORD"))
     kafka_bootstrap_servers: str = field(
         default_factory=lambda: os.getenv(
             "KAFKA_BOOTSTRAP_SERVERS",
             "localhost:29092",
         )
+    )
+    sentry_dsn: str | None = field(default_factory=lambda: os.getenv("SENTRY_DSN") or None)
+    sentry_traces_sample_rate: float = field(
+        default_factory=lambda: float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))
+    )
+    sentry_environment: str = field(
+        default_factory=lambda: os.getenv("SENTRY_ENVIRONMENT", "development")
     )
 
     def __post_init__(self) -> None:
@@ -82,6 +71,8 @@ class Settings:
             raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be positive")
         if self.cache_db < 0:
             raise ValueError("CACHE_DB must be non-negative")
+        if not 0 <= self.sentry_traces_sample_rate <= 1:
+            raise ValueError("SENTRY_TRACES_SAMPLE_RATE must be between 0 and 1")
 
     @property
     def db_url(self) -> str:

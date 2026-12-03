@@ -1,5 +1,5 @@
-from urllib.parse import parse_qs, urlparse
 from unittest.mock import AsyncMock
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 
@@ -21,9 +21,7 @@ def test_google_authorization_url_contains_oauth_parameters():
     assert parsed_url.netloc == "accounts.google.com"
     assert parsed_url.path == "/o/oauth2/v2/auth"
     assert params["client_id"] == ["google-test-client"]
-    assert params["redirect_uri"] == [
-        "http://localhost:8000/auth/google/callback"
-    ]
+    assert params["redirect_uri"] == ["http://localhost:8000/auth/google/callback"]
     assert params["response_type"] == ["code"]
     assert params["state"] == ["test-state"]
 
