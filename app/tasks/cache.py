@@ -7,7 +7,7 @@ from app.tasks.domain import Task
 
 
 class TaskCache:
-    _tasks_key = "tasks:v2"
+    _tasks_key = "tasks"
 
     def __init__(self, redis_connection: Redis):
         self.redis = redis_connection

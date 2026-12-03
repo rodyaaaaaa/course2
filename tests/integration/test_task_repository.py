@@ -125,16 +125,16 @@ async def test_task_service_invalidates_cached_tasks_after_mutations(
     task_service = TaskService(task_repository, task_cache)
 
     assert await task_service.get_tasks(7) == []
-    assert "tasks:v2:7" in redis.values
+    assert "tasks:7" in redis.values
 
     created = await task_service.create_task(7, "first", None, "alice")
     assert created.name == "first"
-    assert "tasks:v2:7" not in redis.values
+    assert "tasks:7" not in redis.values
 
     assert [task.name for task in await task_service.get_tasks(7)] == ["first"]
     updated = await task_service.update_task(7, created.id, {"name": "updated"})
     assert updated is not None
-    assert "tasks:v2:7" not in redis.values
+    assert "tasks:7" not in redis.values
 
     assert await task_service.delete_task(7, created.id)
-    assert "tasks:v2:7" not in redis.values
+    assert "tasks:7" not in redis.values
