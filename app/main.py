@@ -9,7 +9,6 @@ from app.controllers.email import router as email_router
 from app.controllers.ping import router as ping_router
 from app.kafka_topics import ensure_email_topics
 from app.settings import settings
-from app.tasks.category_router import router as category_router
 from app.tasks.router import router as task_router
 from app.users.email_publisher import EmailPublisher
 from app.users.router import router as auth_router
@@ -42,5 +41,5 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(lifespan=lifespan)
 
-for router in (task_router, category_router, ping_router, auth_router, email_router):
+for router in (task_router, ping_router, auth_router, email_router):
     app.include_router(router)

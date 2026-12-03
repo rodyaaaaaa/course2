@@ -17,6 +17,7 @@ from app.main import app
 from app.models import Base
 from app.tasks.cache import TaskCache
 from app.tasks.dependencies import get_tasks_cache
+from app.tasks.models import Categories
 from app.users.dependencies import (
     decode_access_token,
     get_google_oauth_service,
@@ -40,6 +41,9 @@ def api_client(tmp_path, monkeypatch):
     async def create_tables():
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
+        async with AsyncSession(engine) as session:
+            session.add(Categories(name="Work"))
+            await session.commit()
 
     producer = AsyncMock()
     monkeypatch.setattr("app.main.ensure_email_topics", AsyncMock())
@@ -212,10 +216,11 @@ def test_tasks_are_private_to_authenticated_user(api_client):
 
     created = api_client.post(
         "/task/",
-        json={"name": "Alice's task"},
+        json={"name": "Alice's task", "category_id": 1},
         headers=alice_headers,
     )
     assert created.status_code == 200
+    assert created.json()["category_id"] == 1
     alice_task_id = created.json()["id"]
     assert [task["name"] for task in api_client.get("/task/all", headers=alice_headers).json()] == [
         "Alice's task"
@@ -254,42 +259,12 @@ def test_create_task_rejects_missing_category(api_client):
 
     response = api_client.post(
         "/task/",
-        json={"name": "task", "category_id": 1},
+        json={"name": "task", "category_id": 999},
         headers={"Authorization": f"Bearer {user['access_token']}"},
     )
 
     assert response.status_code == 422
     assert response.json()["detail"] == "Category not found"
-
-
-def test_categories_require_auth_and_support_create_list_and_duplicates(api_client):
-    assert api_client.get("/category/all").status_code == 401
-
-    user = api_client.post(
-        "/auth/register",
-        json={"username": "alice", "password": "secret"},
-    ).json()
-    headers = {"Authorization": f"Bearer {user['access_token']}"}
-
-    created = api_client.post(
-        "/category/",
-        json={"name": "Work"},
-        headers=headers,
-    )
-    assert created.status_code == 201
-    assert created.json()["name"] == "Work"
-    assert created.json()["id"] is not None
-
-    categories = api_client.get("/category/all", headers=headers)
-    assert categories.status_code == 200
-    assert categories.json() == [created.json()]
-
-    duplicate = api_client.post(
-        "/category/",
-        json={"name": "work"},
-        headers=headers,
-    )
-    assert duplicate.status_code == 409
 
 
 def test_send_email_endpoint_returns_correlation_id(api_client):

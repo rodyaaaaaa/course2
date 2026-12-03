@@ -1,12 +1,6 @@
 from typing import Protocol
 
-from app.tasks.domain import Category, Task
-
-
-class CategoryRepositoryPort(Protocol):
-    async def get_categories(self) -> list[Category]: ...
-
-    async def create_category(self, name: str) -> Category: ...
+from app.tasks.domain import Task
 
 
 class TaskRepositoryPort(Protocol):

@@ -1,16 +1,5 @@
-from app.tasks.domain import Category, Task
-from app.tasks.ports import CategoryRepositoryPort, TaskCachePort, TaskRepositoryPort
-
-
-class CategoryService:
-    def __init__(self, category_repository: CategoryRepositoryPort):
-        self.category_repository = category_repository
-
-    async def get_categories(self) -> list[Category]:
-        return await self.category_repository.get_categories()
-
-    async def create_category(self, name: str) -> Category:
-        return await self.category_repository.create_category(name)
+from app.tasks.domain import Task
+from app.tasks.ports import TaskCachePort, TaskRepositoryPort
 
 
 class TaskService:
