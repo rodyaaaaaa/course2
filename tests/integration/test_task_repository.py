@@ -37,12 +37,13 @@ async def test_task_repository_async_crud(task_repository):
         user_id=owner.id,
         name="first",
         category_id=None,
+        assignee=owner.username,
     )
     assert task.id is not None
     assert len(await task_repository.get_tasks(owner.id)) == 1
     assert (await task_repository.get_task(owner.id, task.id)).name == "first"
 
-    updated = await task_repository.update_task_name(owner.id, task.id, "updated")
+    updated = await task_repository.update_task(owner.id, task.id, {"name": "updated"})
     assert updated.name == "updated"
 
     assert await task_repository.delete_task(owner.id, task.id)
@@ -61,17 +62,27 @@ async def test_task_repository_scopes_reads_and_mutations_to_owner(task_reposito
     first_owner_id = first_owner.id
     second_owner_id = second_owner.id
 
-    first_task = await task_repository.create_task(first_owner_id, "private", None)
-    second_task = await task_repository.create_task(second_owner_id, "private", None)
+    first_task = await task_repository.create_task(
+        first_owner_id,
+        "private",
+        None,
+        first_owner.username,
+    )
+    second_task = await task_repository.create_task(
+        second_owner_id,
+        "private",
+        None,
+        second_owner.username,
+    )
 
     assert await task_repository.get_tasks(first_owner_id) == [first_task]
     assert await task_repository.get_tasks(second_owner_id) == [second_task]
     assert await task_repository.get_task(second_owner_id, first_task.id) is None
     assert (
-        await task_repository.update_task_name(
+        await task_repository.update_task(
             second_owner_id,
             first_task.id,
-            "changed",
+            {"name": "changed"},
         )
         is None
     )
@@ -97,7 +108,7 @@ class MemoryRedis:
 async def test_task_cache_awaits_async_redis_operations():
     redis = MemoryRedis()
     cache = TaskCache(redis)
-    tasks = [Task(id=1, name="first", category_id=None)]
+    tasks = [Task(id=1, name="first", category_id=None, assignee="alice")]
 
     assert await cache.get_tasks(1) is None
     await cache.set_tasks(1, tasks)
@@ -114,16 +125,16 @@ async def test_task_service_invalidates_cached_tasks_after_mutations(
     task_service = TaskService(task_repository, task_cache)
 
     assert await task_service.get_tasks(7) == []
-    assert "tasks:7" in redis.values
+    assert "tasks:v2:7" in redis.values
 
-    created = await task_service.create_task(7, "first", None)
+    created = await task_service.create_task(7, "first", None, "alice")
     assert created.name == "first"
-    assert "tasks:7" not in redis.values
+    assert "tasks:v2:7" not in redis.values
 
     assert [task.name for task in await task_service.get_tasks(7)] == ["first"]
-    updated = await task_service.update_task_name(7, created.id, "updated")
+    updated = await task_service.update_task(7, created.id, {"name": "updated"})
     assert updated is not None
-    assert "tasks:7" not in redis.values
+    assert "tasks:v2:7" not in redis.values
 
     assert await task_service.delete_task(7, created.id)
-    assert "tasks:7" not in redis.values
+    assert "tasks:v2:7" not in redis.values

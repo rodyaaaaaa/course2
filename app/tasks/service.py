@@ -16,23 +16,32 @@ class TaskService:
         await self.task_cache.set_tasks(user_id, tasks)
         return tasks
 
+    async def get_task(self, user_id: int, task_id: int) -> Task | None:
+        return await self.task_repository.get_task(user_id, task_id)
+
     async def create_task(
         self,
         user_id: int,
         name: str,
         category_id: int | None,
+        assignee: str,
     ) -> Task:
-        task = await self.task_repository.create_task(user_id, name, category_id)
+        task = await self.task_repository.create_task(
+            user_id,
+            name,
+            category_id,
+            assignee,
+        )
         await self.task_cache.clear_tasks(user_id)
         return task
 
-    async def update_task_name(
+    async def update_task(
         self,
         user_id: int,
         task_id: int,
-        name: str,
+        changes: dict[str, str | int | None],
     ) -> Task | None:
-        task = await self.task_repository.update_task_name(user_id, task_id, name)
+        task = await self.task_repository.update_task(user_id, task_id, changes)
         if task is None:
             return None
         await self.task_cache.clear_tasks(user_id)

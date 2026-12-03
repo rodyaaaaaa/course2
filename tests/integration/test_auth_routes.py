@@ -42,7 +42,7 @@ def api_client(tmp_path, monkeypatch):
         async with engine.begin() as connection:
             await connection.run_sync(Base.metadata.create_all)
         async with AsyncSession(engine) as session:
-            session.add(Categories(name="Work"))
+            session.add_all([Categories(name="Work"), Categories(name="Personal")])
             await session.commit()
 
     producer = AsyncMock()
@@ -221,10 +221,12 @@ def test_tasks_are_private_to_authenticated_user(api_client):
     )
     assert created.status_code == 200
     assert created.json()["category_id"] == 1
+    assert created.json()["assignee"] == "alice"
     alice_task_id = created.json()["id"]
     assert [task["name"] for task in api_client.get("/task/all", headers=alice_headers).json()] == [
         "Alice's task"
     ]
+    assert api_client.get(f"/task/{alice_task_id}", headers=alice_headers).json() == created.json()
 
     bob = api_client.post(
         "/auth/register",
@@ -233,6 +235,7 @@ def test_tasks_are_private_to_authenticated_user(api_client):
     bob_headers = {"Authorization": f"Bearer {bob['access_token']}"}
 
     assert api_client.get("/task/all", headers=bob_headers).json() == []
+    assert api_client.get(f"/task/{alice_task_id}", headers=bob_headers).status_code == 404
     assert (
         api_client.patch(
             f"/task/{alice_task_id}",
@@ -241,14 +244,22 @@ def test_tasks_are_private_to_authenticated_user(api_client):
         ).status_code
         == 404
     )
-    assert (
-        api_client.delete(
-            f"/task/{alice_task_id}",
-            headers=bob_headers,
-        ).status_code
-        == 404
+    assert api_client.delete(f"/task/{alice_task_id}", headers=bob_headers).status_code == 404
+
+    updated = api_client.patch(
+        f"/task/{alice_task_id}",
+        json={"name": "Updated task", "category_id": 2},
+        headers=alice_headers,
     )
-    assert api_client.get("/task/all", headers=alice_headers).json()[0]["name"] == "Alice's task"
+    assert updated.status_code == 200
+    assert updated.json()["name"] == "Updated task"
+    assert updated.json()["category_id"] == 2
+    assert updated.json()["assignee"] == "alice"
+    assert api_client.get(f"/task/{alice_task_id}", headers=alice_headers).json() == updated.json()
+
+    deleted = api_client.delete(f"/task/{alice_task_id}", headers=alice_headers)
+    assert deleted.status_code == 204
+    assert api_client.get("/task/all", headers=alice_headers).json() == []
 
 
 def test_create_task_rejects_missing_category(api_client):

@@ -31,6 +31,7 @@ class TaskFactory(factory.Factory):
     id = factory.Sequence(lambda number: number + 1)
     name = factory.Sequence(lambda number: f"task-{number}")
     category_id = None
+    assignee = "user"
 
 
 @pytest.fixture

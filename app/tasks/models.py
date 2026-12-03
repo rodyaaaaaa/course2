@@ -21,6 +21,7 @@ class Tasks(Base):
         nullable=True,
         index=True,
     )
+    assignee: Mapped[str] = mapped_column(String, nullable=False, default="", server_default="")
     category_id: Mapped[int | None] = mapped_column(
         Integer,
         ForeignKey("Categories.id"),

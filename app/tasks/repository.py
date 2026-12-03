@@ -24,21 +24,32 @@ class TaskRepository:
         user_id: int,
         name: str,
         category_id: int | None,
+        assignee: str,
     ) -> Task:
         if category_id is not None and await self.db.get(Categories, category_id) is None:
             raise TaskCategoryNotFound
 
-        task = Tasks(user_id=user_id, name=name, category_id=category_id)
+        task = Tasks(user_id=user_id, name=name, category_id=category_id, assignee=assignee)
         self.db.add(task)
         await self.db.commit()
         await self.db.refresh(task)
         return self._to_entity(task)
 
-    async def update_task_name(self, user_id: int, task_id: int, name: str) -> Task | None:
+    async def update_task(
+        self,
+        user_id: int,
+        task_id: int,
+        changes: dict[str, str | int | None],
+    ) -> Task | None:
+        category_id = changes.get("category_id")
+        if "category_id" in changes and category_id is not None:
+            if await self.db.get(Categories, category_id) is None:
+                raise TaskCategoryNotFound
+
         result = await self.db.execute(
             update(Tasks)
             .where(Tasks.id == task_id, Tasks.user_id == user_id)
-            .values(name=name)
+            .values(**changes)
             .returning(Tasks)
         )
         task = result.scalar_one_or_none()
@@ -63,4 +74,5 @@ class TaskRepository:
             id=task.id,
             name=task.name,
             category_id=task.category_id,
+            assignee=task.assignee,
         )
