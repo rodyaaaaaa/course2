@@ -60,6 +60,9 @@ class Settings:
     sentry_traces_sample_rate: float = field(
         default_factory=lambda: float(os.getenv("SENTRY_TRACES_SAMPLE_RATE", "0.1"))
     )
+    sentry_environment: str = field(
+        default_factory=lambda: os.getenv("SENTRY_ENVIRONMENT", "development")
+    )
 
     def __post_init__(self) -> None:
         if len(self.secret_key.encode("utf-8")) < 32:

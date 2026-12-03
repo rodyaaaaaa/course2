@@ -15,7 +15,8 @@ import app.users.oauth_providers as oauth_providers
 from app.dependencies.health import get_health_service
 from app.main import app
 from app.models import Base
-from app.tasks.dependencies import get_tasks_service
+from app.tasks.cache import TaskCache
+from app.tasks.dependencies import get_tasks_cache
 from app.users.dependencies import (
     decode_access_token,
     get_google_oauth_service,
@@ -26,11 +27,6 @@ from app.users.oauth import OAuthService
 from app.users.oauth_providers import GoogleOAuthProvider, YandexOAuthProvider
 from app.users.service import UserService
 from infrastructure.database import get_db_session
-
-
-class EmptyTaskService:
-    async def get_tasks(self):
-        return []
 
 
 @pytest.fixture
@@ -79,8 +75,21 @@ def api_client(tmp_path, monkeypatch):
             user_service,
         )
 
+    class MemoryRedis:
+        def __init__(self):
+            self.values = {}
+
+        async def get(self, key):
+            return self.values.get(key)
+
+        async def set(self, key, value):
+            self.values[key] = value
+
+        async def delete(self, key):
+            self.values.pop(key, None)
+
     app.dependency_overrides[get_db_session] = override_db_session
-    app.dependency_overrides[get_tasks_service] = EmptyTaskService
+    app.dependency_overrides[get_tasks_cache] = lambda: TaskCache(MemoryRedis())
     app.dependency_overrides[get_google_oauth_service] = override_google_oauth_service
     app.dependency_overrides[get_yandex_oauth_service] = override_yandex_oauth_service
     try:
@@ -184,6 +193,105 @@ def test_registration_login_and_task_auth(api_client):
     assert response.json() == []
 
 
+def test_invalid_bearer_token_is_rejected(api_client):
+    response = api_client.get(
+        "/task/all",
+        headers={"Authorization": "Bearer anything"},
+    )
+
+    assert response.status_code == 401
+    assert response.headers["www-authenticate"] == "Bearer"
+
+
+def test_tasks_are_private_to_authenticated_user(api_client):
+    alice = api_client.post(
+        "/auth/register",
+        json={"username": "alice", "password": "secret"},
+    ).json()
+    alice_headers = {"Authorization": f"Bearer {alice['access_token']}"}
+
+    created = api_client.post(
+        "/task/",
+        json={"name": "Alice's task"},
+        headers=alice_headers,
+    )
+    assert created.status_code == 200
+    alice_task_id = created.json()["id"]
+    assert [task["name"] for task in api_client.get("/task/all", headers=alice_headers).json()] == [
+        "Alice's task"
+    ]
+
+    bob = api_client.post(
+        "/auth/register",
+        json={"username": "bob", "password": "secret"},
+    ).json()
+    bob_headers = {"Authorization": f"Bearer {bob['access_token']}"}
+
+    assert api_client.get("/task/all", headers=bob_headers).json() == []
+    assert (
+        api_client.patch(
+            f"/task/{alice_task_id}",
+            json={"name": "stolen"},
+            headers=bob_headers,
+        ).status_code
+        == 404
+    )
+    assert (
+        api_client.delete(
+            f"/task/{alice_task_id}",
+            headers=bob_headers,
+        ).status_code
+        == 404
+    )
+    assert api_client.get("/task/all", headers=alice_headers).json()[0]["name"] == "Alice's task"
+
+
+def test_create_task_rejects_missing_category(api_client):
+    user = api_client.post(
+        "/auth/register",
+        json={"username": "alice", "password": "secret"},
+    ).json()
+
+    response = api_client.post(
+        "/task/",
+        json={"name": "task", "category_id": 1},
+        headers={"Authorization": f"Bearer {user['access_token']}"},
+    )
+
+    assert response.status_code == 422
+    assert response.json()["detail"] == "Category not found"
+
+
+def test_categories_require_auth_and_support_create_list_and_duplicates(api_client):
+    assert api_client.get("/category/all").status_code == 401
+
+    user = api_client.post(
+        "/auth/register",
+        json={"username": "alice", "password": "secret"},
+    ).json()
+    headers = {"Authorization": f"Bearer {user['access_token']}"}
+
+    created = api_client.post(
+        "/category/",
+        json={"name": "Work"},
+        headers=headers,
+    )
+    assert created.status_code == 201
+    assert created.json()["name"] == "Work"
+    assert created.json()["id"] is not None
+
+    categories = api_client.get("/category/all", headers=headers)
+    assert categories.status_code == 200
+    assert categories.json() == [created.json()]
+
+    duplicate = api_client.post(
+        "/category/",
+        json={"name": "work"},
+        headers=headers,
+    )
+    assert duplicate.status_code == 409
+
+
 def test_send_email_endpoint_returns_correlation_id(api_client):
     response = api_client.post(
         "/send-email/",
@@ -230,6 +338,17 @@ def test_google_login_redirects_with_state_cookie(api_client):
     assert query["redirect_uri"] == ["http://localhost:8000/auth/google/callback"]
     assert query["scope"] == ["openid email profile"]
     assert response.cookies.get("google_oauth_state") == query["state"][0]
+
+
+def test_google_login_canonicalizes_loopback_host(api_client):
+    response = api_client.get(
+        "/auth/google/login",
+        headers={"Host": "127.0.0.1:8000"},
+        follow_redirects=False,
+    )
+
+    assert response.status_code == 307
+    assert response.headers["location"] == "http://localhost:8000/auth/google/login"
 
 
 def test_yandex_login_uses_requested_id_and_email_scopes(api_client):

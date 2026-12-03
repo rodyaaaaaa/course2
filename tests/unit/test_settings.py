@@ -6,11 +6,13 @@ from app.settings import Settings
 def test_sentry_settings_read_environment_variables(monkeypatch):
     monkeypatch.setenv("SENTRY_DSN", "https://public-key@example.ingest.sentry.io/123")
     monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "0.25")
+    monkeypatch.setenv("SENTRY_ENVIRONMENT", "production")
 
     settings = Settings()
 
     assert settings.sentry_dsn == "https://public-key@example.ingest.sentry.io/123"
     assert settings.sentry_traces_sample_rate == 0.25
+    assert settings.sentry_environment == "production"
 
 
 @pytest.mark.parametrize("sample_rate", [-0.1, 1.1])

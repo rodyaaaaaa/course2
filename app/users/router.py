@@ -1,6 +1,7 @@
 import hmac
 import secrets
 from typing import Annotated
+from urllib.parse import urlparse
 
 from fastapi import (
     APIRouter,
@@ -9,6 +10,7 @@ from fastapi import (
     Depends,
     HTTPException,
     Query,
+    Request,
     Response,
     status,
 )
@@ -49,9 +51,23 @@ def _oauth_state_cookie(provider: str) -> str:
 
 
 def _start_oauth_login(
+    request: Request,
     oauth_service: OAuthService,
     provider: str,
 ) -> RedirectResponse:
+    request_host = request.url.hostname
+    callback_host = urlparse(oauth_service.redirect_uri).hostname
+    local_hosts = {"localhost", "127.0.0.1"}
+    if (
+        request_host in local_hosts
+        and callback_host in local_hosts
+        and request_host != callback_host
+    ):
+        netloc = callback_host
+        if request.url.port is not None:
+            netloc = f"{netloc}:{request.url.port}"
+        return RedirectResponse(str(request.url.replace(netloc=netloc)))
+
     state = secrets.token_urlsafe(32)
     try:
         authorization_url = oauth_service.get_authorization_url(state)
@@ -156,12 +172,13 @@ async def register_user(
 
 @router.get("/google/login")
 def google_login(
+    request: Request,
     oauth_service: Annotated[
         OAuthService,
         Depends(get_google_oauth_service),
     ],
 ) -> RedirectResponse:
-    return _start_oauth_login(oauth_service, "google")
+    return _start_oauth_login(request, oauth_service, "google")
 
 
 @router.get("/google/callback", response_model=TokenResponse)
@@ -192,12 +209,13 @@ async def google_callback(
 
 @router.get("/yandex/login")
 def yandex_login(
+    request: Request,
     oauth_service: Annotated[
         OAuthService,
         Depends(get_yandex_oauth_service),
     ],
 ) -> RedirectResponse:
-    return _start_oauth_login(oauth_service, "yandex")
+    return _start_oauth_login(request, oauth_service, "yandex")
 
 
 @router.get("/yandex/callback", response_model=TokenResponse)
